@@ -1,6 +1,6 @@
 # HelixTSV
 
-Current release: 0.2.0
+Current release: 0.2.1
 
 [![Build](https://github.com/wang-q/helixtsv/actions/workflows/build.yml/badge.svg)](https://github.com/wang-q/helixtsv/actions/workflows/build.yml) · [![Coverage](https://codecov.io/gh/wang-q/helixtsv/branch/main/graph/badge.svg)](https://codecov.io/gh/wang-q/helixtsv) · [API](https://wang-q.github.io/helixtsv/) · [Releases](https://github.com/wang-q/helixtsv/releases)
 

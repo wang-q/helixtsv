@@ -2,6 +2,8 @@
 
 ## Unreleased - ReleaseDate
 
+## 0.2.1 - 2026-12-18
+
 ### Added
 
 - Split in-memory TSV into borrowed slices with `split_chunks`, or stream complete records into a reusable buffer with `TsvReader::read_chunk`. Both preserve original line endings and a final unterminated record.
