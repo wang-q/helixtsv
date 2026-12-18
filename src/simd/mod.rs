@@ -66,3 +66,6 @@ pub fn is_simd_available() -> bool {
 mod wasm;
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 pub use wasm::WasmSearcher as SimdSearcher;
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod avx2;

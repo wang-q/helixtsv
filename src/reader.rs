@@ -22,6 +22,8 @@ use crate::simd::neon::NeonSearcher;
 /// A reader that efficiently scans for TSV records (lines) in a byte stream.
 pub struct TsvReader<R> {
     reader: R,
+    #[cfg(target_arch = "x86_64")]
+    avx2: bool,
     consumed: u64,
     records: u64,
     limit: usize,
@@ -50,6 +52,8 @@ impl<R: Read> TsvReader<R> {
     pub fn with_capacity(reader: R, capacity: usize) -> Self {
         Self {
             reader,
+            #[cfg(target_arch = "x86_64")]
+            avx2: cfg!(feature = "avx2") && is_x86_feature_detected!("avx2"),
             consumed: 0,
             records: 0,
             limit: usize::MAX,
@@ -201,21 +205,29 @@ impl<R: Read> TsvReader<R> {
         Ok(total_copied)
     }
 
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2")]
+    unsafe fn next_avx2(&mut self, delimiter: u8) -> io::Result<Option<TsvRow<'_, '_>>> {
+        self.next_row_simd_internal::<crate::simd::avx2::Avx2>(delimiter)
+    }
+
     /// Read the next row with single-pass scanning.
     ///
     /// This method automatically selects the optimal implementation based on the platform:
-    /// - x86_64: Uses hand-written SSE2 SIMD for maximum performance
+    /// - x86_64: Uses SSE2 or runtime-checked AVX2 with the avx2 feature
     /// - aarch64: Uses hand-written NEON SIMD for maximum performance
     /// - Other platforms: Uses `memchr2` for good performance
     ///
-    /// Benchmarks show SSE2/NEON implementations achieve ~2.8 GiB/s throughput,
-    /// which is ~114% faster than the memchr2-based approach.
     ///
     /// Returns `Ok(Some(TsvRow))` if a row was read, `Ok(None)` at EOF.
     pub fn next_row(&mut self, delimiter: u8) -> io::Result<Option<TsvRow<'_, '_>>> {
         // Auto-select optimal implementation based on platform
         #[cfg(target_arch = "x86_64")]
         {
+            if self.avx2 {
+                // SAFETY: Checked when constructing the reader.
+                return unsafe { self.next_avx2(delimiter) };
+            }
             // SAFETY: SSE2 is available on all x86_64 CPUs
             unsafe { self.next_row_sse2_internal(delimiter) }
         }
@@ -1333,5 +1345,77 @@ mod tests {
             .unwrap();
         assert_eq!(records.len(), 1);
         assert_eq!(records[0], b"val1\tval2");
+    }
+}
+
+#[cfg(all(test, target_arch = "x86_64"))]
+mod x86_tests {
+    use super::*;
+    #[test]
+    fn compare_backends() {
+        if !is_x86_feature_detected!("avx2") {
+            return;
+        }
+        for size in 0..96 {
+            let mut d = vec![255; size];
+            d.extend_from_slice(b"\t|a||b\r\n\nlast|");
+            for cap in [1, 15, 31, 32, 33, 128] {
+                let mut a = TsvReader::with_capacity(d.as_slice(), cap);
+                let mut b = TsvReader::with_capacity(d.as_slice(), cap);
+                let mut c = TsvReader::with_capacity(d.as_slice(), cap);
+                a.avx2 = true;
+                b.avx2 = false;
+                for _ in 0..3 {
+                    let x = a.next_row(b'|').unwrap().unwrap();
+                    let y = b.next_row(b'|').unwrap().unwrap();
+                    let z = c.next_row_memchr2(b'|').unwrap().unwrap();
+                    assert_eq!(x.line, z.line);
+                    assert_eq!(x.ends, z.ends);
+                    assert_eq!(y.ends, z.ends);
+                }
+            }
+        }
+    }
+    #[test]
+    #[ignore = "manual timing comparison on AVX2 hosts"]
+    fn measure_backends() {
+        assert!(is_x86_feature_detected!("avx2"));
+        for (cols, width, rows) in [
+            (5, 12, 10000),
+            (50, 12, 10000),
+            (100, 2, 10000),
+            (1, 65536, 100),
+        ] {
+            let mut line = vec![b'x'; cols * (width + 1)];
+            for c in line.iter_mut().skip(width).step_by(width + 1) {
+                *c = 9;
+            }
+            *line.last_mut().unwrap() = 10;
+            let data = line.repeat(rows);
+            let mut samples = [vec![], vec![]];
+            for round in 0..54 {
+                for n in [round % 2, 1 - round % 2] {
+                    let mut r = TsvReader::new(data.as_slice());
+                    r.avx2 = n == 1;
+                    let t = std::time::Instant::now();
+                    let mut count = 0;
+                    while let Some(row) = r.next_row(9).unwrap() {
+                        for f in &row {
+                            std::hint::black_box(f);
+                            count += 1;
+                        }
+                    }
+                    let elapsed = t.elapsed().as_secs_f64();
+                    assert_eq!(count, rows * cols);
+                    if round >= 4 {
+                        samples[n].push(data.len() as f64 / elapsed / 1073741824.);
+                    }
+                }
+            }
+            for v in &mut samples {
+                v.sort_by(f64::total_cmp);
+            }
+            println!("{cols}x{width} {:?}", samples.map(|v| (v[24] + v[25]) / 2.));
+        }
     }
 }

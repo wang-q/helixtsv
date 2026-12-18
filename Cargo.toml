@@ -11,6 +11,9 @@ documentation = "https://wang-q.github.io/helixtsv/"
 keywords = ["tsv", "simd", "parser", "streaming", "wasm"]
 description = "Streaming TSV reader with borrowed rows and SIMD delimiter scanning"
 
+[features]
+avx2 = []
+
 [dependencies]
 memchr = "2.8.0"
 anyhow = "1.0.72"

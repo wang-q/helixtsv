@@ -162,6 +162,10 @@ For a separate 100-column fixture, scanning each line up to column 3
 was faster than indexing every field. At column 100 the indexed reader
 was faster. Benchmark the columns your application actually reads.
 
+### Optional AVX2 on x86_64
+
+Enable the `avx2` Cargo feature to try the 32-byte scanner. Each reader checks CPU support once and falls back to SSE2. Portable builds need no global CPU flags. Compare representative workloads with and without the feature before enabling it in an application.
+
 ## WebAssembly
 
 For runtimes supporting SIMD128, compile with the target feature enabled.
