@@ -17,3 +17,5 @@ assert_eq!(row.get_bytes(1), Some(&b"ABC"[..]));
 The scanner uses SSE2 on x86_64, NEON on aarch64 and memchr on other targets.
 Delimiters are literal bytes. There is no CSV quoting or type inference.
 See [design notes](docs/DESIGN.md) for scope and provenance.
+
+See the [benchmark guide and measurements](docs/BENCHMARKS.md).

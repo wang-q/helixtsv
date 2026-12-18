@@ -17,3 +17,18 @@ RUSTFLAGS='-C target-feature=+simd128' cargo build --lib --target wasm32-unknown
 cargo bench --bench tsv_reader
 cargo bench --bench tsv_parse
 ```
+
+## 选择读取方式
+
+只复制或检查整行时用 `for_each_line`。需要按列访问时用 `next_row` 或 `for_each_row`，一次定位制表符和换行符。SIMD 每次比较 16 个字节，按掩码逐个取出匹配位置，尾部不足 16 字节时逐字节检查。跨缓冲区的行需要搬移未完成的部分，SIMD 路径会重新扫描这部分内容。借用行能省去逐字段复制，不能消除缓冲区搬移。
+
+## 表头
+
+每个输入流在读取数据前调用 `read_header_mode`。没有表头时直接读数据。FirstLine 取第一行，LinesN 取指定行数，两者都计入空行。HashLines 取开头连续的井号行，HashLines1 再取下一行作为列名。跨文件是否复用列名、重排字段或输出一次表头由宿主决定。
+
+## 迁移来源
+
+- [原表头约定](../reference/tva/conventions.md)保留 TVA 的命令行语义。
+- [原解析器设计与性能记录](../reference/tva/design.md)保留格式选择、SIMD 实现和历史比较。
+- [原开发笔记](../reference/tva/developer.md)记录字段迭代器提案。
+- [基准说明与实测](BENCHMARKS.md)列出当前测试输入、复现方法和结果。TVA 的命令级比较、聚合和表达式基准仍在原仓库。
