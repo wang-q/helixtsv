@@ -179,6 +179,25 @@ impl<R: Read> TsvReader<R> {
         )
     }
 
+    /// Append unread bytes directly to a vector without staging each block.
+    /// On a read error, the appended prefix and byte position are retained.
+    pub fn append_remainder_to(&mut self, out: &mut Vec<u8>) -> io::Result<u64> {
+        let start = out.len();
+        out.extend_from_slice(&self.buf[self.pos..self.len]);
+        self.pos = self.len;
+        let result = if self.eof {
+            Ok(0)
+        } else {
+            self.reader.read_to_end(out)
+        };
+        let copied = (out.len() - start) as u64;
+        self.consumed += copied;
+        result?;
+        self.eof = true;
+        Ok(copied)
+    }
+
+    /// For a vector, prefer [Self::append_remainder_to].
     /// Copies the remaining data (buffered and unread) to the given writer.
     ///
     /// Returns bytes accepted during this call. No lines are parsed or counted.

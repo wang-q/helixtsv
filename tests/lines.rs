@@ -108,3 +108,50 @@ fn resume_raw_copy_after_partial_write() {
         assert_eq!(reader.position(), (8, 1));
     }
 }
+
+#[test]
+fn resume_after_failure_beyond_first_copy_block() {
+    let data: Vec<_> = (0..25000).map(|i| (i % 251) as u8).collect();
+    let mut reader = helixtsv::TsvReader::with_capacity(data.as_slice(), 8192);
+    let mut out = vec![0; 8201];
+    assert_eq!(
+        reader
+            .copy_remainder_to(&mut out.as_mut_slice())
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::WriteZero
+    );
+    assert_eq!(reader.position(), (8201, 0));
+    assert_eq!(reader.copy_remainder_to(&mut out).unwrap(), 16799);
+    assert_eq!(out, data);
+}
+
+#[test]
+fn append_remaining_bytes_after_read_error() {
+    struct FailsOnce(u8);
+    impl std::io::Read for FailsOnce {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.0 += 1;
+            let data: &[u8] = match self.0 {
+                1 => b"h\nab",
+                2 => b"cd",
+                3 => return Err(std::io::ErrorKind::WouldBlock.into()),
+                4 => b"ef",
+                _ => return Ok(0),
+            };
+            buf[..data.len()].copy_from_slice(data);
+            Ok(data.len())
+        }
+    }
+    let mut r = helixtsv::TsvReader::new(FailsOnce(0));
+    r.read_header().unwrap();
+    let mut v = b"prefix".to_vec();
+    assert_eq!(
+        r.append_remainder_to(&mut v).unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    assert_eq!(r.position(), (6, 1));
+    assert_eq!(r.append_remainder_to(&mut v).unwrap(), 2);
+    assert_eq!(v, b"prefixabcdef");
+    assert_eq!(r.append_remainder_to(&mut v).unwrap(), 0);
+}

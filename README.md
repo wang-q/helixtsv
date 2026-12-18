@@ -12,6 +12,8 @@ offsets across rows.
 **Format boundary.** A tab always separates fields, even inside quotes.
 Use a CSV parser if your input needs escaping or quoted multiline fields.
 
+For in-memory output, use `reader.append_remainder_to(&mut bytes)?` to append directly to a `Vec<u8>`. Use `copy_remainder_to` for streaming output.
+
 ## Getting started
 
 These examples require Rust 1.97.1 or
