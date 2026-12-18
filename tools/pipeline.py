@@ -20,6 +20,10 @@ with tempfile.TemporaryDirectory(dir=".") as tmp:
     rows = Path(sys.argv[1]).read_bytes().splitlines()[1:]
     prices = [int(r.split(b"\t")[6]) for r in rows]
     configs = [("serial", 64)] + [(m, k) for m in ("batch", "pool") for k in (64, 256, 1024)]
+    if "--scale" in sys.argv:
+        configs = [("serial", 64)] + [(f"pool{n}", 256) for n in (2, 4, 8, 12, 16, 24, 32)]
+    if "--workers" in sys.argv:
+        configs = [("serial", 64)] + [(f"pool{n}", 256) for n in (1, 2, 4, 8)]
     for m, k in configs:
         cmd = [exe, m, str(k), "0"]
         edge = b"x"*300000 + rows[0] + b"\r\n" + rows[-1]
@@ -33,6 +37,8 @@ with tempfile.TemporaryDirectory(dir=".") as tmp:
     packed = root/"data.gz"
     packed.write_bytes(gzip.compress(data, 1))
     for mode, threshold in [("file",15000),("file",0),("gzip",15000),("slow",0)]:
+        if "--scale" in sys.argv and mode != "file":
+            continue
         expected = b"".join(r+b"\n" for r,p in zip(rows,prices) if p>=threshold)*copies
         samples = {c:[] for c in configs}
         for i in range(8):

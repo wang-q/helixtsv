@@ -33,6 +33,13 @@ fn block(r: &mut impl BufRead, size: usize) -> io::Result<Vec<u8>> {
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().collect();
     let mode = &args[1];
+    let workers = mode
+        .strip_prefix("pool")
+        .filter(|s| !s.is_empty())
+        .unwrap_or("4")
+        .parse::<usize>()
+        .unwrap();
+    assert!(workers > 0);
     let size = args[2].parse::<usize>().unwrap() * 1024;
     let min = args[3].parse().unwrap();
     let mut input = io::BufReader::with_capacity(65536, io::stdin().lock());
@@ -54,7 +61,7 @@ fn main() -> io::Result<()> {
         if mode == "batch" {
             loop {
                 let mut jobs = vec![];
-                for _ in 0..4 {
+                for _ in 0..workers {
                     let v = block(&mut input, size)?;
                     if v.is_empty() {
                         break;
@@ -76,7 +83,7 @@ fn main() -> io::Result<()> {
         } else {
             thread::scope(|s| -> io::Result<()> {
                 let mut lanes = vec![];
-                for _ in 0..4 {
+                for _ in 0..workers {
                     let (tx, rx) = sync_channel(1);
                     let (done, results) = sync_channel(1);
                     s.spawn(move || {
@@ -95,15 +102,15 @@ fn main() -> io::Result<()> {
                     if v.is_empty() {
                         break;
                     }
-                    if sent - received == 4 {
-                        accept(lanes[received % 4].1.recv().unwrap())?;
+                    if sent - received == workers {
+                        accept(lanes[received % workers].1.recv().unwrap())?;
                         received += 1;
                     }
-                    lanes[sent % 4].0.send(v).unwrap();
+                    lanes[sent % workers].0.send(v).unwrap();
                     sent += 1;
                 }
                 for i in received..sent {
-                    accept(lanes[i % 4].1.recv().unwrap())?;
+                    accept(lanes[i % workers].1.recv().unwrap())?;
                 }
                 Ok(())
             })?;
