@@ -32,3 +32,5 @@ cargo bench --bench tsv_parse
 - [原解析器设计与性能记录](../reference/tva/design.md)保留格式选择、SIMD 实现和历史比较。
 - [原开发笔记](../reference/tva/developer.md)记录字段迭代器提案。
 - [基准说明与实测](BENCHMARKS.md)列出当前测试输入、复现方法和结果。TVA 的命令级比较、聚合和表达式基准仍在原仓库。
+
+- [TSV 解析优化历程](../reference/tva/optimization.md)收录早期解析器设计、seps 字段实验、simd-csv 与 memchr 对照，以及 SSE2 和 AVX2 的取舍。
