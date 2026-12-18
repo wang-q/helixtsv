@@ -181,28 +181,37 @@ impl<R: Read> TsvReader<R> {
 
     /// Copies the remaining data (buffered and unread) to the given writer.
     ///
-    /// This consumes the rest of the stream efficiently without line splitting.
-    /// This is useful when you want to pipe the rest of the file directly after processing headers.
+    /// Returns bytes accepted during this call. No lines are parsed or counted.
+    /// On error, retrying resumes at the first byte not accepted by the writer.
+    /// The caller is responsible for flushing buffered writers.
     pub fn copy_remainder_to<W: Write>(&mut self, writer: &mut W) -> io::Result<u64> {
-        let mut total_copied = 0;
-
-        // 1. Write remaining buffered data
-        if self.pos < self.len {
-            let buffered_data = &self.buf[self.pos..self.len];
-            writer.write_all(buffered_data)?;
-            self.consumed += buffered_data.len() as u64;
-            total_copied += buffered_data.len() as u64;
-            self.pos = self.len; // Mark buffer as consumed
+        let start = self.consumed;
+        loop {
+            // Keep unread output in the reader until the writer accepts it.
+            while self.pos < self.len {
+                match writer.write(&self.buf[self.pos..self.len]) {
+                    Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+                    Ok(n) => {
+                        self.pos += n;
+                        self.consumed += n as u64;
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(e) => return Err(e),
+                }
+            }
+            if self.eof {
+                return Ok(self.consumed - start);
+            }
+            match self.reader.read(&mut self.buf) {
+                Ok(n) => {
+                    self.pos = 0;
+                    self.len = n;
+                    self.eof = n == 0;
+                }
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            }
         }
-
-        // 2. Copy the rest from the underlying reader
-        // Note: io::copy handles reading until EOF
-        let copied = io::copy(&mut self.reader, writer)?;
-        self.consumed += copied;
-        total_copied += copied;
-        self.eof = true;
-
-        Ok(total_copied)
     }
 
     #[cfg(target_arch = "x86_64")]
@@ -640,7 +649,7 @@ impl<R: Read> TsvReader<R> {
     /// Binary 0xFF bytes can create extra offsets but do not change the returned line.
     ///
     /// # Errors
-    /// Returns any I/O error encountered while reading.
+    /// Propagates read errors and callback errors. The callback receives an already consumed line.
     pub fn for_each_line<F>(&mut self, mut func: F) -> io::Result<()>
     where
         F: FnMut(&[u8]) -> io::Result<()>,
@@ -651,13 +660,7 @@ impl<R: Read> TsvReader<R> {
         const DUMMY_DELIM: u8 = 0xFF;
 
         while let Some(row) = self.next_row(DUMMY_DELIM)? {
-            match func(row.line) {
-                Ok(_) => {}
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => {
-                    return Err(e);
-                }
-                Err(e) => return Err(e),
-            }
+            func(row.line)?;
         }
         Ok(())
     }
@@ -666,19 +669,14 @@ impl<R: Read> TsvReader<R> {
     ///
     /// This method uses the optimized `next_row` internally for single-pass scanning.
     ///
-    /// The delimiter parameter specifies the field separator (default is TAB).
+    /// Pass a tab byte for TSV. CR and LF are rejected before reading.
+    /// A callback error stops iteration after consuming the current row.
     pub fn for_each_row<F>(&mut self, delimiter: u8, mut func: F) -> io::Result<()>
     where
         F: FnMut(&TsvRow) -> io::Result<()>,
     {
         while let Some(row) = self.next_row(delimiter)? {
-            match func(&row) {
-                Ok(_) => {}
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => {
-                    return Err(e);
-                }
-                Err(e) => return Err(e),
-            }
+            func(&row)?;
         }
         Ok(())
     }

@@ -2,6 +2,8 @@
 
 ## Unreleased - ReleaseDate
 
+- Resume raw copies after partial writes without dropping or duplicating bytes.
+
 ## 0.2.0 - 2026-12-18
 
 - Reject CR and LF in streaming field separators. Replace public Header.column_names with the read-only column_names() accessor.

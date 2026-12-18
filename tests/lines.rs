@@ -91,3 +91,20 @@ fn backend_selection() {
         ))
     );
 }
+
+#[test]
+fn resume_raw_copy_after_partial_write() {
+    for capacity in [2, 32] {
+        let mut reader = helixtsv::TsvReader::with_capacity(&b"h\nabcdef"[..], capacity);
+        reader.read_header().unwrap();
+        let mut first = [0; 3];
+        let error = reader.copy_remainder_to(&mut &mut first[..]).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::WriteZero);
+        assert_eq!(&first, b"abc");
+        assert_eq!(reader.position(), (5, 1));
+        let mut rest = Vec::new();
+        assert_eq!(reader.copy_remainder_to(&mut rest).unwrap(), 3);
+        assert_eq!(rest, b"def");
+        assert_eq!(reader.position(), (8, 1));
+    }
+}
