@@ -2,25 +2,145 @@
 
 [![Build](https://github.com/wang-q/helixtsv/actions/workflows/build.yml/badge.svg)](https://github.com/wang-q/helixtsv/actions/workflows/build.yml) · [API](https://wang-q.github.io/helixtsv/) · [Releases](https://github.com/wang-q/helixtsv/releases)
 
-For local development with Rust 1.97.1 or later, add `helixtsv = { path = "../helixtsv" }` under `[dependencies]` in a sibling project. See [migration notes](https://github.com/wang-q/helixtsv/blob/main/CHANGELOG.md).
+HelixTSV streams tab-separated bytes from any Rust `Read` source. Use it to
+filter records, extract named columns or inspect binary fields without
+allocating a string per cell. The reader reuses its input buffer and field
+offsets across rows.
 
-Read tab-separated bytes from any Rust reader. Fields use one-based indices.
-A borrowed row stays valid until the next mutable operation on the reader.
+**Format boundary.** A tab always separates fields, even inside quotes.
+Use a CSV parser if your input needs escaping or quoted multiline fields.
 
-```rust
-use helixtsv::{Row, TsvReader};
+## Getting started
 
-let mut reader = TsvReader::new(&b"gene\tdepth\r\nABC\t12"[..]);
-let header = reader.next_row(b'\t')?.unwrap();
-assert_eq!(header.get_bytes(2), Some(&b"depth"[..]));
-let row = reader.next_row(b'\t')?.unwrap();
-assert_eq!(row.get_bytes(1), Some(&b"ABC"[..]));
-# Ok::<(), std::io::Error>(())
+These examples target the **0.2.0 development version** and Rust 1.97.1 or
+later. For a checkout beside your application, add this to its Cargo.toml.
+
+```toml
+[dependencies]
+helixtsv = { path = "../helixtsv" }
 ```
 
-Fields are raw bytes. Quotes are literal and the caller chooses how to interpret values.
-The reader selects SSE2 on x86_64, NEON on aarch64, and SIMD128 on wasm32
-when compiled with `+simd128`. Other builds use `memchr2`.
+See the [migration notes](https://github.com/wang-q/helixtsv/blob/main/CHANGELOG.md)
+if you started with the 0.1.0 GitHub release.
+
+### Select rows by column name
+
+Resolve the column once, then compare bytes on each row. Replace the input
+slice with a file or a locked stdin handle to use the same loop on a stream.
+
+```rust
+use helixtsv::{header::Header, HeaderMode, Row, TsvReader};
+use std::io;
+
+fn main() -> io::Result<()> {
+    let input = b"#run 7\ngene\tstatus\nABC\tpass\nXYZ\tfail\n";
+    let mut reader = TsvReader::new(&input[..]);
+    let info = reader.read_header_mode(HeaderMode::HashLines1)?
+        .ok_or_else(|| io::Error::other("missing header"))?;
+    let header = Header::from_info(info, '\t');
+    let status = header.column_number("status")
+        .ok_or_else(|| io::Error::other("missing status column"))?;
+
+    let mut passed = 0;
+    while let Some(row) = reader.next_row(b'\t')? {
+        if row.get_bytes(status) == Some(b"pass".as_slice()) {
+            passed += 1;
+        }
+    }
+    assert_eq!(passed, 1);
+    Ok(())
+}
+```
+
+Use `FirstLine` for a plain header, `HashLines1` for comments followed by
+column names, or skip the header call to read every row as data.
+Column numbers start at **1**. Duplicate names resolve to the last match.
+
+### Keep a row after advancing the reader
+
+`TsvRow` borrows the reader's storage. Use `TsvRecord::copy_from_row` to
+keep a snapshot and reuse its allocation when a new row replaces it.
+
+```rust
+use helixtsv::{Row, TsvReader, TsvRecord};
+
+fn main() -> std::io::Result<()> {
+    let mut reader = TsvReader::new(&b"A\t\xff\t\r\nB\t42"[..]);
+    let mut saved = TsvRecord::new();
+    reader.for_each_row(b'\t', |row| {
+        if row.iter().any(|field| field.is_empty()) {
+            saved.copy_from_row(row);
+        }
+        Ok(())
+    })?;
+    assert_eq!(saved.get_bytes(2), Some(&b"\xff"[..]));
+    assert_eq!(saved.get_bytes(3), Some(&b""[..]));
+    assert_eq!(saved.get_bytes(4), None);
+    Ok(())
+}
+```
+
+## Choosing a read path
+
+| Task | Start with | Work performed |
+| --- | --- | --- |
+| Inspect whole lines | `for_each_line` | Borrow line contents without decoding |
+| Look up several columns | `next_row` and `get_bytes` | Index all field ends once per row |
+| Visit every field | `row.iter()` | Walk the offsets in order |
+| Stop at a matching row | `while let Some(row) = reader.next_row(...)?` | Leave subsequent rows available |
+| Forward data after a header | `copy_remainder_to` | Copy unread bytes with original line endings |
+
+### Input and diagnostics
+
+- LF, CRLF and an unterminated final row are supported. An empty line
+  contains one empty field. Rows may have different widths.
+- `get_bytes` distinguishes a missing field from an empty slice.
+  `get_str` returns `None` for both missing fields and invalid UTF-8.
+- Save `reader.position()` before reading a row to get its starting byte
+  offset and the number of records already consumed, including headers.
+  Add the start of `row.field_range(2)` to locate the second field.
+- Lines can span buffer boundaries. The default length is unlimited.
+  `reader.set_max_line_len(Some(1 << 20))` limits content to 1 MiB per
+  line. An oversized line returns `InvalidData` and can be retried after
+  raising the limit.
+
+## Performance
+
+The scanner searches for field separators and newlines together. It uses
+SSE2 on x86_64, NEON on aarch64 and SIMD128 on wasm32 when enabled.
+Other builds use `memchr2`.
+
+![Native field access throughput in GiB/s](https://raw.githubusercontent.com/wang-q/helixtsv/main/docs/figures/native.svg)
+
+On the 10,000-row, 50-column in-memory fixture, the x86_64 reader reached
+**4.02 GiB/s** while visiting every field. The chart compares identical
+workloads against the fallback on one machine. Disk I/O, decompression
+and numeric conversion are outside the measurement.
+
+For a separate 100-column fixture, scanning each line up to column 3
+was faster than indexing every field. At column 100 the indexed reader
+was faster. Benchmark the columns your application actually reads.
+
+## WebAssembly
+
+For runtimes supporting SIMD128, compile with the target feature enabled.
+Omit `RUSTFLAGS` to produce the baseline build.
+
+```sh
+rustup target add wasm32-unknown-unknown
+RUSTFLAGS="-C target-feature=+simd128" cargo build --release --lib --target wasm32-unknown-unknown
+```
+
+The host supplies the input bytes. Run `sh benches/wasm/run.sh` with
+Node.js to compare both builds and check their output.
+
+## Development
+
+```sh
+cargo test --locked
+cargo bench --bench tsv_reader -- simd_compare
+cargo bench --bench strategies
+```
 
 ## Documentation
 
@@ -28,3 +148,7 @@ when compiled with `+simd128`. Other builds use `memchr2`.
 - [Buffer management and SIMD backends](https://github.com/wang-q/helixtsv/blob/main/docs/DESIGN.md)
 - [Optimization experiments and design decisions](https://github.com/wang-q/helixtsv/blob/main/docs/OPTIMIZATION.md)
 - [Reproduce the native and WebAssembly benchmarks](https://github.com/wang-q/helixtsv/blob/main/docs/BENCHMARKS.md)
+
+## License
+
+[MIT](https://github.com/wang-q/helixtsv/blob/main/LICENSE)
