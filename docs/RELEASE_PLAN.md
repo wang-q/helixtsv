@@ -65,3 +65,9 @@ Reader benchmarks 每周在 Linux 运行 `cargo bench --locked --bench tsv_reade
 | 工具整理 | 删除已替代的分块算法，区分历史原型结果与正式接口复测 |
 
 本轮只验收库和宿主示例，不执行发版操作。
+
+### WASM 分块验收
+
+运行 `sh benches/wasm/run.sh`。Node 在基础版和 SIMD128 版计时前分别检查
+借用分块、跨缓冲区 CRLF、行长超限后的完整前缀、放宽上限重试及切换单行读取。
+每次核对原始字节和累计位置。断言失败时终止，避免把错误路径计入基准。

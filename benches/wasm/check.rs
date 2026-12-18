@@ -2,6 +2,7 @@ use helixtsv::{Row, TsvReader};
 #[no_mangle]
 pub fn check(simd: bool) {
     assert_eq!(helixtsv::is_simd_available(), simd);
+    check_chunks();
     for n in 0..65 {
         let mut data = vec![255; n];
         data.extend_from_slice(b"|a||b\r\nlast|");
@@ -54,4 +55,40 @@ pub fn scan(auto: bool) -> usize {
         }
         n
     })
+}
+
+fn check_chunks() {
+    for width in [15, 16, 17, 31, 32, 33, 63, 64, 65] {
+        let mut bytes = b"h\n\n".to_vec();
+        bytes.resize(3 + width, 0xff);
+        bytes.extend_from_slice(b"\r\nx\t\nend");
+        let parts = helixtsv::split_chunks(&bytes, 4);
+        assert_eq!(parts.concat(), bytes);
+        assert!(parts.iter().rev().skip(1).all(|p| p.ends_with(b"\n")));
+        for cap in [1, width + 4, bytes.len()] {
+            let mut reader = TsvReader::with_capacity(bytes.as_slice(), cap);
+            assert_eq!(reader.read_header().unwrap().unwrap(), b"h");
+            reader.set_max_line_len(Some(width - 1));
+            let mut out = Vec::new();
+            let err = reader.read_chunk(&mut out, width).unwrap_err();
+            assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+            assert_eq!(out, b"\n");
+            assert_eq!(reader.position(), (3, 2));
+            reader.set_max_line_len(Some(width));
+            assert_eq!(reader.read_chunk(&mut out, width).unwrap(), width + 2);
+            assert_eq!(out, bytes[3..width + 5]);
+            assert_eq!(reader.position(), ((width + 5) as u64, 3));
+            let row = reader.next_row(b'\t').unwrap().unwrap();
+            assert_eq!(row.get_bytes(2), Some(&b""[..]));
+            assert_eq!(reader.read_chunk(&mut out, 8).unwrap(), 3);
+            assert_eq!(out, b"end");
+            assert_eq!(reader.read_chunk(&mut out, 8).unwrap(), 0);
+            assert_eq!(reader.position(), (bytes.len() as u64, 5));
+        }
+    }
+}
+
+#[test]
+fn chunk_contract() {
+    check_chunks();
 }
