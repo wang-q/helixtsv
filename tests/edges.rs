@@ -119,3 +119,19 @@ fn comments_crlf() {
         assert_eq!(r.next_row(9).unwrap().unwrap().as_line(), b"x");
     }
 }
+#[test]
+fn invalid_separator_preserves_input() {
+    for sep in [10, 13] {
+        for fallback in [false, true] {
+            let mut r = TsvReader::new(&b"x\r\ny"[..]);
+            let result = if fallback {
+                r.next_row_memchr2(sep)
+            } else {
+                r.next_row(sep)
+            };
+            assert_eq!(result.err().unwrap().kind(), ErrorKind::InvalidInput);
+            assert_eq!(r.position(), (0, 0));
+            assert_eq!(r.next_row(9).unwrap().unwrap().as_line(), b"x");
+        }
+    }
+}

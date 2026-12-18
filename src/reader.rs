@@ -211,16 +211,28 @@ impl<R: Read> TsvReader<R> {
         self.next_row_simd_internal::<crate::simd::avx2::Avx2>(delimiter)
     }
 
+    fn validate_delimiter(delimiter: u8) -> io::Result<()> {
+        if matches!(delimiter, b'\r' | b'\n') {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "CR and LF cannot be field delimiters",
+            ));
+        }
+        Ok(())
+    }
+
     /// Read the next row with single-pass scanning.
     ///
     /// This method automatically selects the optimal implementation based on the platform:
     /// - x86_64: Uses SSE2 or runtime-checked AVX2 with the avx2 feature
     /// - aarch64: Uses hand-written NEON SIMD for maximum performance
+    /// - wasm32 with simd128: Uses 128-bit SIMD
     /// - Other platforms: Uses `memchr2` for good performance
     ///
-    ///
+    /// CR and LF return InvalidInput without consuming input.
     /// Returns `Ok(Some(TsvRow))` if a row was read, `Ok(None)` at EOF.
     pub fn next_row(&mut self, delimiter: u8) -> io::Result<Option<TsvRow<'_, '_>>> {
+        Self::validate_delimiter(delimiter)?;
         // Auto-select optimal implementation based on platform
         #[cfg(target_arch = "x86_64")]
         {
@@ -254,6 +266,7 @@ impl<R: Read> TsvReader<R> {
     /// Internal implementation using memchr2 (fallback for non-SIMD platforms).
     #[allow(dead_code)]
     pub fn next_row_memchr2(&mut self, delimiter: u8) -> io::Result<Option<TsvRow<'_, '_>>> {
+        Self::validate_delimiter(delimiter)?;
         // Lazy initialization: create seps vector only when first used
         let seps = self.seps.get_or_insert_with(Vec::new);
         seps.clear();
@@ -624,7 +637,7 @@ impl<R: Read> TsvReader<R> {
     ///
     /// This method internally uses `next_row` with a dummy delimiter (0xFF) for
     /// single-pass scanning with SIMD acceleration (SSE2 on x86_64, NEON on aarch64).
-    /// Using 0xFF ensures no field separators are found, minimizing the ends array allocation.
+    /// Binary 0xFF bytes can create extra offsets but do not change the returned line.
     ///
     /// # Errors
     /// Returns any I/O error encountered while reading.

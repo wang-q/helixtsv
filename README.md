@@ -12,12 +12,12 @@ Use a CSV parser if your input needs escaping or quoted multiline fields.
 
 ## Getting started
 
-These examples target the **0.2.0 development version** and Rust 1.97.1 or
-later. For a checkout beside your application, add this to its Cargo.toml.
+These examples target the **0.2.0 API** and Rust 1.97.1 or
+later. For a registry dependency, add this to its Cargo.toml.
 
 ```toml
 [dependencies]
-helixtsv = { path = "../helixtsv" }
+helixtsv = "0.2"
 ```
 
 See the [migration notes](https://github.com/wang-q/helixtsv/blob/main/CHANGELOG.md)

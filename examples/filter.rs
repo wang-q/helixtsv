@@ -25,7 +25,7 @@ fn filter(input: impl Read, mut output: impl Write, name: &str, value: &[u8]) ->
     let col = header
         .column_number(name)
         .ok_or_else(|| io::Error::other(format!("unknown column {name}")))?;
-    output.write_all(header.column_names.as_deref().unwrap())?;
+    output.write_all(header.column_names().unwrap())?;
     output.write_all(b"\n")?;
     reader.for_each_row(9, |row| {
         let field = row

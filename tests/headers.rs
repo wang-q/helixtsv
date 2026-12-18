@@ -50,3 +50,9 @@ fn short_writer() {
     let h = Header::from_column_names(b"ab".to_vec(), '|');
     assert!(write_header(&mut &mut [0u8; 2][..], &h, None).is_err());
 }
+#[test]
+fn names_and_index_agree() {
+    let h = Header::from_column_names(b"x|y".to_vec(), '|');
+    assert_eq!(h.column_names(), Some(&b"x|y"[..]));
+    assert_eq!(h.column_number("y"), Some(2));
+}

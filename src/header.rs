@@ -765,7 +765,7 @@ pub struct Header {
     pub lines: Vec<Vec<u8>>,
     /// The specific line containing column names (if applicable).
     /// This is used for field name resolution.
-    pub column_names: Option<Vec<u8>>,
+    column_names: Option<Vec<u8>>,
     /// Field delimiter used for parsing column names.
     delimiter: char,
     /// Cache for field name to index lookup.
@@ -805,25 +805,23 @@ impl Header {
     ///
     /// This is useful when you only have column names without other header lines.
     pub fn from_column_names(column_names: Vec<u8>, delimiter: char) -> Self {
-        let index_cache = if column_names.is_empty() {
-            // Empty column names means 0 columns
-            Some(HashMap::new())
-        } else {
-            let line = String::from_utf8_lossy(&column_names);
-            Some(
-                line.split(delimiter)
-                    .enumerate()
-                    .map(|(idx, name)| (name.to_string(), idx))
-                    .collect(),
-            )
-        };
-
-        Self {
-            lines: Vec::new(),
-            column_names: Some(column_names),
+        Self::from_info(
+            HeaderInfo {
+                lines: Vec::new(),
+                column_names_line: Some(column_names),
+            },
             delimiter,
-            index_cache,
-        }
+        )
+    }
+
+    /// Borrow the original names without invalidating the lookup cache.
+    ///
+    /// ```compile_fail
+    /// let mut h = helixtsv::header::Header::from_column_names(vec![], '\t');
+    /// h.column_names = None;
+    /// ```
+    pub fn column_names(&self) -> Option<&[u8]> {
+        self.column_names.as_deref()
     }
 
     /// Returns true if this header has column names available.
