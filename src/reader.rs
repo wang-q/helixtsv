@@ -696,6 +696,20 @@ impl<R: Read> TsvReader<R> {
         }
         out.clear();
         while out.len() < target {
+            // Every complete line in this prefix fits the limit. Leave the
+            // unfinished tail for the normal scanner, including a split CRLF.
+            let bytes = &self.buf[self.pos..self.len];
+            let bound = bytes.len().min(target - out.len()).min(self.limit);
+            if let Some(last) = memchr::memrchr(10, &bytes[..bound]) {
+                let prefix = &bytes[..=last];
+                out.extend_from_slice(prefix);
+                self.pos += prefix.len();
+                self.consumed += prefix.len() as u64;
+                self.records += memchr::memchr_iter(10, prefix).count() as u64;
+                if out.len() == target {
+                    break;
+                }
+            }
             let Some(bytes) = self.line_bytes(true)? else {
                 break;
             };
