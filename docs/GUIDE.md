@@ -97,3 +97,9 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 read_chunk 成功后可以继续调用 next_row 或 next_row_memchr2。两者从块末尾的下一条记录开始。
 若只需原样保留剩余数据，调用 copy_remainder_to。复制只更新字节位置，
 因此复制后的记录计数不包含原样输出的部分。
+
+### 流式复制示例
+
+`cargo run --quiet --example chunk_copy < input.tsv > output.tsv` 逐块原样输出。
+示例先写出 read_chunk 已交付的完整行，再检查读取结果。Interrupted 可以立即重试。
+WouldBlock 应由宿主等待输入就绪，示例直接返回错误。写入失败时停止，不能重读已消费的块。
