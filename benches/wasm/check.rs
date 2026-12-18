@@ -1,7 +1,7 @@
 use helixtsv::{Row, TsvReader};
 #[no_mangle]
 pub fn check(simd: bool) {
-    assert_eq!(helixtsv::simd::is_simd_available(), simd);
+    assert_eq!(helixtsv::is_simd_available(), simd);
     for n in 0..65 {
         let mut data = vec![255; n];
         data.extend_from_slice(b"|a||b\r\nlast|");
@@ -11,8 +11,11 @@ pub fn check(simd: bool) {
             for _ in 0..2 {
                 let x = a.next_row(b'|').unwrap().unwrap();
                 let y = b.next_row_memchr2(b'|').unwrap().unwrap();
-                assert_eq!(x.line, y.line);
-                assert_eq!(x.ends, y.ends);
+                assert_eq!(x.as_line(), y.as_line());
+                assert_eq!(x.field_count(), y.field_count());
+                for i in 1..=x.field_count() {
+                    assert_eq!(x.get_bytes(i), y.get_bytes(i));
+                }
             }
             assert!(a.next_row(b'|').unwrap().is_none());
         }
@@ -44,7 +47,7 @@ pub fn scan(auto: bool) -> usize {
         }
         .unwrap()
         {
-            for i in 1..=row.ends.len() {
+            for i in 1..=row.field_count() {
                 std::hint::black_box(row.get_bytes(i).unwrap());
                 n += 1;
             }

@@ -2,6 +2,8 @@
 pub mod header;
 pub mod reader;
 pub mod record;
-pub mod simd;
+mod simd;
+pub use header::{HeaderInfo, HeaderMode};
 pub use reader::TsvReader;
 pub use record::{Row, TsvRecord, TsvRow};
+pub use simd::is_simd_available;

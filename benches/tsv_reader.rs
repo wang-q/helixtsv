@@ -50,7 +50,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                 let mut count = 0;
 
                 while let Some(row) = reader.next_row_memchr2(b'\t').unwrap() {
-                    for i in 1..=row.ends.len() {
+                    for i in 1..=row.field_count() {
                         if let Some(field) = row.get_bytes(i) {
                             std::hint::black_box(field);
                         }
@@ -62,56 +62,6 @@ fn benchmark_simd_compare(c: &mut Criterion) {
             });
         });
 
-        // SSE2 implementation (x86_64 only)
-        #[cfg(target_arch = "x86_64")]
-        {
-            group.bench_with_input(BenchmarkId::new("sse2", &bench_id), &data, |b, data| {
-                b.iter(|| {
-                    let cursor = Cursor::new(std::hint::black_box(data));
-                    let mut reader = TsvReader::new(cursor);
-                    let mut count = 0;
-
-                    unsafe {
-                        while let Some(row) = reader.next_row_sse2_internal(b'\t').unwrap() {
-                            for i in 1..=row.ends.len() {
-                                if let Some(field) = row.get_bytes(i) {
-                                    std::hint::black_box(field);
-                                }
-                            }
-                            count += 1;
-                        }
-                    }
-
-                    assert_eq!(count, rows);
-                });
-            });
-        }
-
-        // NEON implementation (aarch64 only)
-        #[cfg(target_arch = "aarch64")]
-        {
-            group.bench_with_input(BenchmarkId::new("neon", &bench_id), &data, |b, data| {
-                b.iter(|| {
-                    let cursor = Cursor::new(std::hint::black_box(data));
-                    let mut reader = TsvReader::new(cursor);
-                    let mut count = 0;
-
-                    unsafe {
-                        while let Some(row) = reader.next_row_neon_internal(b'\t').unwrap() {
-                            for i in 1..=row.ends.len() {
-                                if let Some(field) = row.get_bytes(i) {
-                                    std::hint::black_box(field);
-                                }
-                            }
-                            count += 1;
-                        }
-                    }
-
-                    assert_eq!(count, rows);
-                });
-            });
-        }
-
         // Auto-selected implementation (next_row with default backend)
         group.bench_with_input(BenchmarkId::new("auto", &bench_id), &data, |b, data| {
             b.iter(|| {
@@ -120,7 +70,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                 let mut count = 0;
 
                 while let Some(row) = reader.next_row(b'\t').unwrap() {
-                    for i in 1..=row.ends.len() {
+                    for i in 1..=row.field_count() {
                         if let Some(field) = row.get_bytes(i) {
                             std::hint::black_box(field);
                         }

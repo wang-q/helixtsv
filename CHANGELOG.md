@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.2.0 (unreleased)
+
+- Use one-based Row::get_bytes instead of TsvRecord::get. Replace Header::get_index with Header::column_number and remove manual increments.
+- Use TsvRow::as_line and field_count instead of raw fields. An empty row has one empty field.
+- Select SIMD internally. Use next_row instead of architecture-specific unsafe functions.
+- Preserve input on LinesN(0), normalize zero buffer capacity and propagate header I/O failures. Consume a final unterminated header exactly once.
+- Minimum supported Rust version is 1.97.1.
+
+## 0.1.0
+
+Initial GitHub release.

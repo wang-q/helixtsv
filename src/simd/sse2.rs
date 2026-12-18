@@ -48,6 +48,7 @@ impl Sse2Searcher {
     #[inline]
     /// # Safety
     /// The CPU must support SSE2.
+    #[cfg(test)]
     pub unsafe fn new_tsv() -> Self {
         Self::new(b'\t', b'\n')
     }
@@ -56,21 +57,6 @@ impl Sse2Searcher {
     #[inline(always)]
     pub fn search<'a>(&'a self, haystack: &'a [u8]) -> Sse2Iter<'a> {
         Sse2Iter::new(self, haystack)
-    }
-
-    /// Finds the next occurrence of any delimiter in the haystack.
-    ///
-    /// Returns `Some((position, byte))` if found, `None` otherwise.
-    #[inline]
-    pub fn find_next(&self, haystack: &[u8], start: usize) -> Option<(usize, u8)> {
-        if start >= haystack.len() {
-            return None;
-        }
-
-        let remaining = &haystack[start..];
-        let mut iter = self.search(remaining);
-
-        iter.next().map(|pos| (start + pos, haystack[start + pos]))
     }
 }
 
@@ -178,6 +164,7 @@ impl Iterator for Sse2Iter<'_> {
 /// SSE2 is available on all x86_64 CPUs, so this always returns true.
 /// This function exists for API consistency with other architectures.
 #[inline]
+#[cfg(test)]
 pub fn is_sse2_available() -> bool {
     #[cfg(target_arch = "x86_64")]
     {
@@ -203,6 +190,7 @@ pub fn is_sse2_available() -> bool {
 #[inline]
 /// # Safety
 /// The CPU must support SSE2.
+#[cfg(test)]
 pub unsafe fn parse_line_sse2(line: &[u8], seps: &mut Vec<usize>) -> usize {
     seps.clear();
 

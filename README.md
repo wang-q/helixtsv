@@ -2,6 +2,8 @@
 
 [![Build](https://github.com/wang-q/helixtsv/actions/workflows/build.yml/badge.svg)](https://github.com/wang-q/helixtsv/actions/workflows/build.yml) · [API](https://wang-q.github.io/helixtsv/) · [Releases](https://github.com/wang-q/helixtsv/releases)
 
+For local development with Rust 1.97.1 or later, add `helixtsv = { path = "../helixtsv" }` under `[dependencies]` in a sibling project. See [migration notes](https://github.com/wang-q/helixtsv/blob/main/CHANGELOG.md).
+
 Read tab-separated bytes from any Rust reader. Fields use one-based indices.
 A borrowed row stays valid until the next mutable operation on the reader.
 

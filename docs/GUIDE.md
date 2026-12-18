@@ -1,6 +1,6 @@
 # 读取 TSV
 
-HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切片和解压后的流都可以交给 `TsvReader::new`。读取器自己管理缓冲区。需要控制初始容量时用 `with_capacity`，传入正的字节数。
+HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切片和解压后的流都可以交给 `TsvReader::new`。读取器自己管理缓冲区。需要控制初始容量时用 `with_capacity`，传入 0 时按 1 字节处理。
 
 ## 按列取值
 
@@ -23,14 +23,14 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 
 没有表头时直接读数据。需要表头时，先调用一次 `read_header_mode`，再从同一个读取器取数据。模式位于 `helixtsv::header::HeaderMode`。
 
-| 模式 | HeaderInfo.lines | HeaderInfo.column_names_line |
+| 模式 | HeaderInfo.lines() | HeaderInfo.column_names_line() |
 | --- | --- | --- |
 | FirstLine | 空 | 第一行 |
 | LinesN(n) | 开头至多 n 行，包含空行 | 无 |
 | HashLines | 以 # 开头的注释行 | 无 |
 | HashLines1 | 以 # 开头的注释行 | 注释之后的列名行 |
 
-例如输入依次为 `#run 7`、`gene\tdepth`、`ABC\t12`。选 HashLines 时，下一条记录为 gene 和 depth。选 HashLines1 时，下一条记录为 ABC 和 12。没有注释、首行非空时，HashLines1 直接把首行当作列名。固定行数模式应传正数，短文件可能只返回部分表头。
+例如输入依次为 `#run 7`、`gene\tdepth`、`ABC\t12`。选 HashLines 时，下一条记录为 gene 和 depth。选 HashLines1 时，下一条记录为 ABC 和 12。没有注释、首行非空时，HashLines1 直接把首行当作列名。LinesN(0) 返回 None 并保留全部输入，短文件可能只返回部分表头。
 
 多文件处理时，每个流各建一个读取器。需要按名称组合数据时，先核对列名、重复列和顺序，再决定是否重排或拒绝输入。是否输出注释、是否只写一次列名由调用方决定。
 
@@ -45,6 +45,7 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 
 回调返回读取或写入错误时应向上传播。整行接口交付的内容已经去掉行尾，逐行重新写出时需要自行补换行。
 
-`TsvRow` 借用当前行和字段位置。下一次读取前结束借用。只保留一个键时，复制对应字段即可。要保存整条记录，可用 `TsvRecord::parse_line` 解析当前行并持有数据。若只遍历当前行，可以对 `1..=row.ends.len()` 逐列调用 `get_bytes`，无需构造字段字符串数组。
+`TsvRow` 借用当前行和字段位置。下一次读取前结束借用。只保留一个键时，复制对应字段即可。要保存整条记录，可用 `TsvRecord::from_row` 复制当前行并持有数据。若只遍历当前行，可以对 `1..=row.field_count()` 逐列调用 `get_bytes`，无需构造字段字符串数组。
 
 [读取器设计](DESIGN.md)解释字段位置及缓冲区的复用方式。
+按列名访问时，Header::column_number 的结果可以直接传给 Row::get_bytes。

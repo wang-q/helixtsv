@@ -15,7 +15,7 @@ fn split_buffers_match_on_both_backends() {
                 }
                 .unwrap()
                 .unwrap();
-                assert_eq!(row.line, line);
+                assert_eq!(row.as_line(), line);
                 for (i, field) in line.split(|b| *b == b'\t').enumerate() {
                     assert_eq!(row.get_bytes(i + 1), Some(field));
                 }

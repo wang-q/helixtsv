@@ -17,27 +17,27 @@
 <text x="646" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">4</text>
 <text x="720" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">GiB/s</text>
 <text x="22" y="-268" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">1,000 × 5</text>
-<rect x="170" y="-290" width="252.72" height="15" rx="0" fill="#8296ad"/>
-<text x="430.72" y="-277" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.106</text>
-<rect x="170" y="-271" width="379.8" height="15" rx="0" fill="#008577"/>
-<text x="557.8" y="-258" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3.165</text>
-<text x="718" y="-268" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.50×</text>
+<rect x="170" y="-290" width="252.6" height="15" rx="0" fill="#8296ad"/>
+<text x="430.6" y="-277" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.105</text>
+<rect x="170" y="-271" width="347.64" height="15" rx="0" fill="#008577"/>
+<text x="525.64" y="-258" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.897</text>
+<text x="718" y="-268" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.38×</text>
 <text x="22" y="-201" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">10,000 × 5</text>
-<rect x="170" y="-223" width="279.12" height="15" rx="0" fill="#8296ad"/>
-<text x="457.12" y="-210" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.326</text>
-<rect x="170" y="-204" width="390.6" height="15" rx="0" fill="#008577"/>
-<text x="568.6" y="-191" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3.255</text>
-<text x="718" y="-201" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.40×</text>
+<rect x="170" y="-223" width="277.68" height="15" rx="0" fill="#8296ad"/>
+<text x="455.68" y="-210" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.314</text>
+<rect x="170" y="-204" width="382.2" height="15" rx="0" fill="#008577"/>
+<text x="560.2" y="-191" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3.185</text>
+<text x="718" y="-201" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.38×</text>
 <text x="22" y="-134" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">1,000 × 50</text>
-<rect x="170" y="-156" width="262.44" height="15" rx="0" fill="#8296ad"/>
-<text x="440.44" y="-143" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.187</text>
-<rect x="170" y="-137" width="450.72" height="15" rx="0" fill="#008577"/>
-<text x="628.72" y="-124" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3.756</text>
+<rect x="170" y="-156" width="259.68" height="15" rx="0" fill="#8296ad"/>
+<text x="437.68" y="-143" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.164</text>
+<rect x="170" y="-137" width="446.88" height="15" rx="0" fill="#008577"/>
+<text x="624.88" y="-124" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3.724</text>
 <text x="718" y="-134" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.72×</text>
 <text x="22" y="-67" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">10,000 × 50</text>
-<rect x="170" y="-89" width="280.2" height="15" rx="0" fill="#8296ad"/>
-<text x="458.2" y="-76" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.335</text>
-<rect x="170" y="-70" width="470.88" height="15" rx="0" fill="#008577"/>
-<text x="648.88" y="-57" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3.924</text>
+<rect x="170" y="-89" width="278.88" height="15" rx="0" fill="#8296ad"/>
+<text x="456.88" y="-76" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.324</text>
+<rect x="170" y="-70" width="467.4" height="15" rx="0" fill="#008577"/>
+<text x="645.4" y="-57" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3.895</text>
 <text x="718" y="-67" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.68×</text>
 </svg>

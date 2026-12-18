@@ -25,21 +25,20 @@ pub trait Row {
 /// This struct holds references to the line data and an array of field end positions (delimiters).
 /// It does not own the data.
 pub struct TsvRow<'a, 'b> {
-    pub line: &'a [u8],
-    pub ends: &'b [usize],
+    pub(crate) line: &'a [u8],
+    pub(crate) ends: &'b [usize],
 }
 
 impl<'a, 'b> TsvRow<'a, 'b> {
     /// Returns the number of fields in this row.
     ///
-    /// An empty line has 0 fields. A non-empty line has at least 1 field.
-    #[inline]
+    /// An empty line contains one empty field.
     pub fn field_count(&self) -> usize {
-        if self.line.is_empty() {
-            0
-        } else {
-            self.ends.len()
-        }
+        self.ends.len()
+    }
+    /// Borrow the row without its line terminator.
+    pub fn as_line(&self) -> &[u8] {
+        self.line
     }
 }
 
@@ -219,7 +218,7 @@ impl TsvRecord {
 
     /// Get the field at index `i`.
     #[inline]
-    pub fn get(&self, i: usize) -> Option<&[u8]> {
+    fn get(&self, i: usize) -> Option<&[u8]> {
         if i >= self.ends.len() {
             return None;
         }

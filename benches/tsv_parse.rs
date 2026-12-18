@@ -380,18 +380,9 @@ fn run_benchmarks(
             let mut reader = helixtsv::reader::TsvReader::new(cursor);
             reader
                 .for_each_row(b'\t', |row| {
-                    // Access fields directly from pre-calculated seps
-                    // row.ends contains the field end positions
-                    let mut start = 0;
-                    for &end in row.ends.iter() {
-                        let field = unsafe { row.line.get_unchecked(start..end) };
-                        black_box(field);
-                        start = end + 1; // Skip the delimiter
-                    }
-                    // Handle last field (after last delimiter)
-                    if start <= row.line.len() {
-                        let field = unsafe { row.line.get_unchecked(start..) };
-                        black_box(field);
+                    use helixtsv::Row;
+                    for i in 1..=row.field_count() {
+                        black_box(row.get_bytes(i).unwrap());
                     }
                     Ok(())
                 })

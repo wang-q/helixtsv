@@ -21,6 +21,11 @@ pub mod neon;
 ///
 /// Note: CR (`\r`) is not searched directly. Instead, when a newline is found,
 /// the caller should check if the preceding byte is CR and handle it accordingly.
+#[cfg(any(
+    target_arch = "x86_64",
+    target_arch = "aarch64",
+    all(target_arch = "wasm32", target_feature = "simd128")
+))]
 pub trait DelimiterSearcher {
     /// Creates a new searcher for the given delimiter characters.
     ///
@@ -35,13 +40,6 @@ pub trait DelimiterSearcher {
     /// Returns an iterator over all delimiter positions in the haystack.
     fn search<'a>(&'a self, haystack: &'a [u8]) -> impl Iterator<Item = usize>;
 }
-
-/// Re-export the appropriate SIMD searcher for the current architecture.
-#[cfg(target_arch = "x86_64")]
-pub use sse2::Sse2Searcher as SimdSearcher;
-
-#[cfg(target_arch = "aarch64")]
-pub use neon::NeonSearcher as SimdSearcher;
 
 /// Check if SIMD acceleration is available on this platform.
 #[inline]

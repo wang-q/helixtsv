@@ -18,6 +18,7 @@ const NEON_STEP: usize = 16;
 
 /// Check if NEON is available at runtime.
 #[inline]
+#[cfg(test)]
 pub fn is_neon_available() -> bool {
     #[cfg(target_arch = "aarch64")]
     {
@@ -61,6 +62,7 @@ impl NeonSearcher {
     #[inline]
     /// # Safety
     /// The CPU must support NEON.
+    #[cfg(test)]
     pub unsafe fn new_tsv() -> Self {
         Self::new(b'\t', b'\n')
     }
@@ -206,6 +208,7 @@ impl<'a> Iterator for NeonIter<'a> {
 ///
 /// Returns the number of fields found and populates `seps` with field end positions.
 #[cfg(target_arch = "aarch64")]
+#[cfg(test)]
 pub fn parse_line_neon(line: &[u8], seps: &mut Vec<usize>) -> usize {
     seps.clear();
 

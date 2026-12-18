@@ -39,9 +39,9 @@
 //!
 //! let header = Header::from_column_names(b"name\tage\tcity".to_vec(), '\t');
 //!
-//! // Look up field index by name (0-based)
-//! assert_eq!(header.get_index("age"), Some(1));
-//! assert_eq!(header.get_index("name"), Some(0));
+//! // Look up field index by name (1-based)
+//! assert_eq!(header.column_number("age"), Some(2));
+//! assert_eq!(header.column_number("name"), Some(1));
 //! ```
 //!
 //! ## Writing header to output
@@ -753,10 +753,10 @@ mod tests {
 ///
 /// let header = Header::from_column_names(b"a\tb\tc".to_vec(), '\t');
 ///
-/// // 0-based indexing
-/// assert_eq!(header.get_index("a"), Some(0));
-/// assert_eq!(header.get_index("b"), Some(1));
-/// assert_eq!(header.get_index("z"), None); // Not found
+/// // 1-based indexing
+/// assert_eq!(header.column_number("a"), Some(1));
+/// assert_eq!(header.column_number("b"), Some(2));
+/// assert_eq!(header.column_number("z"), None); // Not found
 /// ```
 #[derive(Clone, Debug)]
 pub struct Header {
@@ -831,11 +831,11 @@ impl Header {
         self.column_names.is_some()
     }
 
-    /// Gets the index of a field by name (0-based).
+    /// Gets the index of a field by name (1-based).
     ///
     /// Returns `Some(index)` if found, `None` otherwise.
-    pub fn get_index(&self, name: &str) -> Option<usize> {
-        self.index_cache.as_ref()?.get(name).copied()
+    pub fn column_number(&self, name: &str) -> Option<usize> {
+        self.index_cache.as_ref()?.get(name).map(|i| i + 1)
     }
 
     /// Returns the column names as a vector of strings.
@@ -921,4 +921,15 @@ pub fn build_suffix(items: &[impl AsRef<str>], delimiter: u8) -> Vec<u8> {
         result.extend_from_slice(item.as_ref().as_bytes());
     }
     result
+}
+
+impl HeaderInfo {
+    /// Borrow the header lines excluding the column names.
+    pub fn lines(&self) -> &[Vec<u8>] {
+        &self.lines
+    }
+    /// Borrow the original column names, if present.
+    pub fn column_names_line(&self) -> Option<&[u8]> {
+        self.column_names_line.as_deref()
+    }
 }

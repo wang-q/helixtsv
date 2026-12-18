@@ -47,7 +47,7 @@ impl<R: Read> TsvReader<R> {
     pub fn with_capacity(reader: R, capacity: usize) -> Self {
         Self {
             reader,
-            buf: vec![0; capacity],
+            buf: vec![0; capacity.max(1)],
             len: 0,
             pos: 0,
             eof: false,
@@ -63,18 +63,7 @@ impl<R: Read> TsvReader<R> {
     /// Note: This method copies the header data because the internal buffer
     /// will be reused for subsequent lines.
     pub fn read_header(&mut self) -> io::Result<Option<Vec<u8>>> {
-        let mut header = None;
-        // We use a temporary closure to capture the first line
-        let res = self.for_each_line(|line| {
-            header = Some(line.to_vec());
-            Err(io::Error::new(io::ErrorKind::Interrupted, "Stop iteration"))
-        });
-
-        match res {
-            Ok(_) => Ok(None), // Empty file
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => Ok(header),
-            Err(e) => Err(e),
-        }
+        Ok(self.next_row(0xff)?.map(|row| row.line.to_vec()))
     }
 
     /// Reads header according to the specified mode.
@@ -90,156 +79,71 @@ impl<R: Read> TsvReader<R> {
     /// - `HashLines`: Consecutive '#' lines (no column names)
     /// - `HashLines1`: Consecutive '#' lines + next line (column names)
     pub fn read_header_mode(&mut self, mode: HeaderMode) -> io::Result<Option<HeaderInfo>> {
+        let mut lines = Vec::new();
+        let mut column_names_line = None;
         match mode {
-            HeaderMode::FirstLine => self.read_header_first_line(),
-            HeaderMode::LinesN(n) => self.read_header_lines_n(n),
-            HeaderMode::HashLines => self.read_header_hash_lines(false),
-            HeaderMode::HashLines1 => self.read_header_hash_lines(true),
-        }
-    }
-
-    fn read_header_first_line(&mut self) -> io::Result<Option<HeaderInfo>> {
-        let mut column_names = None;
-        let res = self.for_each_line_legacy(|record| {
-            // Take the first line as header (even if empty)
-            column_names = Some(record.to_vec());
-            Err(io::Error::new(io::ErrorKind::Interrupted, "Stop"))
-        });
-
-        match res {
-            Ok(_) => Ok(None),
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => {
-                Ok(column_names.map(|line| HeaderInfo {
-                    lines: Vec::new(),
-                    column_names_line: Some(line),
-                }))
-            }
-            Err(e) => Err(e),
-        }
-    }
-
-    fn read_header_lines_n(&mut self, n: usize) -> io::Result<Option<HeaderInfo>> {
-        let mut lines = Vec::new();
-        let mut count = 0;
-
-        let res = self.for_each_line_legacy(|record| {
-            if count < n {
-                lines.push(record.to_vec());
-                count += 1;
-                if count >= n {
-                    return Err(io::Error::new(io::ErrorKind::Interrupted, "Stop"));
+            HeaderMode::FirstLine => column_names_line = self.read_header()?,
+            HeaderMode::LinesN(n) => {
+                for _ in 0..n {
+                    let Some(line) = self.read_header()? else {
+                        break;
+                    };
+                    lines.push(line);
                 }
             }
-            Ok(())
-        });
-
-        match res {
-            Ok(_) => {
-                if lines.is_empty() {
-                    Ok(None)
-                } else {
-                    // LinesN mode: lines contains all N lines, column_names_line is None
-                    Ok(Some(HeaderInfo {
-                        lines,
-                        column_names_line: None,
-                    }))
-                }
-            }
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => {
-                // LinesN mode: lines contains all N lines, column_names_line is None
-                Ok(Some(HeaderInfo {
-                    lines,
-                    column_names_line: None,
-                }))
-            }
-            Err(e) => Err(e),
-        }
-    }
-
-    fn read_header_hash_lines(
-        &mut self,
-        include_next_line: bool,
-    ) -> io::Result<Option<HeaderInfo>> {
-        let mut lines = Vec::new();
-        let mut column_names = None;
-        let mut found_hash = false;
-        let mut first_non_hash_line: Option<Vec<u8>> = None;
-
-        let res = self.for_each_line_legacy(|record| {
-            if record.starts_with(b"#") {
-                lines.push(record.to_vec());
-                found_hash = true;
-            } else if include_next_line && found_hash && column_names.is_none() {
-                // First non-hash line after hash lines is column names
-                column_names = Some(record.to_vec());
-                // Note: column names line is NOT included in lines (per documentation)
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "Stop"));
-            } else if !record.is_empty() {
-                // Non-empty line that's not a hash line
-                if !found_hash {
-                    // No hash lines found
-                    if include_next_line {
-                        // For HashLines1 mode, use the first non-hash line as column names
-                        column_names = Some(record.to_vec());
-                        // Note: column names line is NOT included in lines (per documentation)
-                        return Err(io::Error::new(io::ErrorKind::Interrupted, "Stop"));
+            HeaderMode::HashLines | HeaderMode::HashLines1 => {
+                loop {
+                    // Peek without consuming data, even when CRLF spans two reads.
+                    let skip_blank = matches!(mode, HeaderMode::HashLines) || lines.is_empty();
+                    while !self.eof
+                        && (self.pos == self.len
+                            || (skip_blank
+                                && self.len - self.pos == 1
+                                && self.buf[self.pos] == b'\r'))
+                    {
+                        self.buf.copy_within(self.pos..self.len, 0);
+                        self.len -= self.pos;
+                        self.pos = 0;
+                        if self.len == self.buf.len() {
+                            self.buf.resize(2, 0);
+                        }
+                        let n = self.reader.read(&mut self.buf[self.len..])?;
+                        self.len += n;
+                        self.eof = n == 0;
+                    }
+                    if self.pos == self.len {
+                        break;
+                    }
+                    if skip_blank {
+                        let rest = &self.buf[self.pos..self.len];
+                        if rest.starts_with(b"\r\n") {
+                            self.pos += 2;
+                            continue;
+                        }
+                        if rest.starts_with(b"\n") {
+                            self.pos += 1;
+                            continue;
+                        }
+                    }
+                    if self.buf[self.pos] == b'#' {
+                        if let Some(line) = self.read_header()? {
+                            lines.push(line);
+                        }
+                    } else if matches!(mode, HeaderMode::HashLines1) {
+                        column_names_line = self.read_header()?;
+                        break;
                     } else {
-                        // For HashLines mode, not a valid hash header
-                        first_non_hash_line = Some(record.to_vec());
-                        return Err(io::Error::other("No hash lines"));
+                        break;
                     }
                 }
-                // Hash lines ended - remember this line and stop
-                // Don't use Interrupted here because for_each_line will skip the line
-                first_non_hash_line = Some(record.to_vec());
-                return Err(io::Error::other("Hash lines ended"));
-            }
-            // Empty lines are skipped
-            Ok(())
-        });
-
-        // Note: When for_each_line returns an error (not Interrupted),
-        // self.pos is NOT advanced past the current line. This means the next
-        // for_each_line call will re-read the same line. This is the desired
-        // behavior for HashLines mode - the first non-hash line should be
-        // processed as data, not skipped.
-
-        match res {
-            Ok(_) => {
-                if lines.is_empty() {
-                    Ok(None)
-                } else {
-                    Ok(Some(HeaderInfo {
-                        lines,
-                        column_names_line: column_names,
-                    }))
-                }
-            }
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => {
-                // For HashLines1 mode without hash lines, lines is empty but column_names is set
-                if lines.is_empty() && column_names.is_none() {
-                    Ok(None)
-                } else {
-                    Ok(Some(HeaderInfo {
-                        lines,
-                        column_names_line: column_names,
-                    }))
-                }
-            }
-            Err(e) => {
-                // For "Hash lines ended" error, we still return the header info
-                if e.kind() == io::ErrorKind::Other && lines.is_empty() {
-                    Ok(None)
-                } else if e.kind() == io::ErrorKind::Other {
-                    Ok(Some(HeaderInfo {
-                        lines,
-                        column_names_line: column_names,
-                    }))
-                } else {
-                    Err(e)
-                }
             }
         }
+        Ok(
+            (!lines.is_empty() || column_names_line.is_some()).then_some(HeaderInfo {
+                lines,
+                column_names_line,
+            }),
+        )
     }
 
     /// Copies the remaining data (buffered and unread) to the given writer.
@@ -584,7 +488,7 @@ impl<R: Read> TsvReader<R> {
     #[inline(always)]
     /// # Safety
     /// The CPU must support SSE2.
-    pub unsafe fn next_row_sse2_internal(
+    unsafe fn next_row_sse2_internal(
         &mut self,
         delimiter: u8,
     ) -> io::Result<Option<TsvRow<'_, '_>>> {
@@ -598,7 +502,7 @@ impl<R: Read> TsvReader<R> {
     #[inline(always)]
     /// # Safety
     /// The CPU must support NEON.
-    pub unsafe fn next_row_neon_internal(
+    unsafe fn next_row_neon_internal(
         &mut self,
         delimiter: u8,
     ) -> io::Result<Option<TsvRow<'_, '_>>> {
