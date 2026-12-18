@@ -1,0 +1,23 @@
+[package]
+name = "helixtsv"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Streaming TSV reader with borrowed rows and SIMD delimiter scanning"
+
+[dependencies]
+memchr = "2.8.0"
+anyhow = "1.0.72"
+
+[dev-dependencies]
+criterion = "0.8.2"
+csv = "1.3.1"
+simd-csv = "0.11"
+
+[[bench]]
+name = "tsv_parse"
+harness = false
+
+[[bench]]
+name = "tsv_reader"
+harness = false
