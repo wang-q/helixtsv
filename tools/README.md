@@ -17,7 +17,7 @@ wasm_batches.py operates on temporary copies and assumes the tested source layou
 
 | Question | Tools |
 | --- | --- |
-| Raw copying and pipeline scheduling | stream.py, pipeline.py and their Rust helpers |
+| Raw copying and pipeline scheduling | stream.py, pipeline.py, stream_limits.py and their Rust helpers |
 | Index representation and allocation | width.py, width.rs, offsets.rs |
 | File delivery and host partitioning | mapping.py and ../benches/workloads.rs |
 | Native and WebAssembly scanning | masks.rs, masks.mjs, neon.rs, wasm_batches.py, wasm_batches.mjs |
