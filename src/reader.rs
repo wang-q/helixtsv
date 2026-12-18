@@ -95,7 +95,7 @@ impl<R: Read> TsvReader<R> {
         Ok(self.next_line_bytes()?.map(<[u8]>::to_vec))
     }
 
-    /// Reads header according to the specified mode.
+    /// Reads a header, buffering consumed bytes to restore the initial position on error.
     ///
     /// # Returns
     /// - `Ok(Some(HeaderInfo))` - Header was successfully detected
@@ -108,13 +108,40 @@ impl<R: Read> TsvReader<R> {
     /// - `HashLines`: Collect comments and skip blanks until the first data line
     /// - `HashLines1`: Skip leading blanks, then collect comments and one names line
     pub fn read_header_mode(&mut self, mode: HeaderMode) -> io::Result<Option<HeaderInfo>> {
+        let saved = self.position();
+        let mut prefix = Vec::new();
+        let result = self.collect_header(mode, &mut prefix);
+        if result.is_err() && !prefix.is_empty() {
+            prefix.extend_from_slice(&self.buf[self.pos..self.len]);
+            self.len = prefix.len();
+            prefix.resize(self.len.max(self.buf.len()), 0);
+            self.buf = prefix;
+            self.pos = 0;
+            (self.consumed, self.records) = saved;
+        }
+        result
+    }
+
+    fn header_line(&mut self, prefix: &mut Vec<u8>) -> io::Result<Option<Vec<u8>>> {
+        Ok(self.line_bytes(true)?.map(|raw| {
+            prefix.extend_from_slice(raw);
+            let line = raw.strip_suffix(b"\n").unwrap_or(raw);
+            line.strip_suffix(b"\r").unwrap_or(line).to_vec()
+        }))
+    }
+
+    fn collect_header(
+        &mut self,
+        mode: HeaderMode,
+        prefix: &mut Vec<u8>,
+    ) -> io::Result<Option<HeaderInfo>> {
         let mut lines = Vec::new();
         let mut column_names_line = None;
         match mode {
-            HeaderMode::FirstLine => column_names_line = self.read_header()?,
+            HeaderMode::FirstLine => column_names_line = self.header_line(prefix)?,
             HeaderMode::LinesN(n) => {
                 for _ in 0..n {
-                    let Some(line) = self.read_header()? else {
+                    let Some(line) = self.header_line(prefix)? else {
                         break;
                     };
                     lines.push(line);
@@ -146,12 +173,14 @@ impl<R: Read> TsvReader<R> {
                     if skip_blank {
                         let rest = &self.buf[self.pos..self.len];
                         if rest.starts_with(b"\r\n") {
+                            prefix.extend_from_slice(b"\r\n");
                             self.consumed += 2;
                             self.records += 1;
                             self.pos += 2;
                             continue;
                         }
-                        if rest.starts_with(b"\n") {
+                        if rest.starts_with(b"\n") || (self.eof && rest == b"\r") {
+                            prefix.push(rest[0]);
                             self.consumed += 1;
                             self.records += 1;
                             self.pos += 1;
@@ -159,11 +188,11 @@ impl<R: Read> TsvReader<R> {
                         }
                     }
                     if self.buf[self.pos] == b'#' {
-                        if let Some(line) = self.read_header()? {
+                        if let Some(line) = self.header_line(prefix)? {
                             lines.push(line);
                         }
                     } else if matches!(mode, HeaderMode::HashLines1) {
-                        column_names_line = self.read_header()?;
+                        column_names_line = self.header_line(prefix)?;
                         break;
                     } else {
                         break;
@@ -556,106 +585,13 @@ impl<R: Read> TsvReader<R> {
         self.next_row_simd_internal::<NeonSearcher>(delimiter)
     }
 
-    /// Compatibility path for historical line benchmarks.
-    ///
-    /// Prefer [Self::for_each_line] for incremental scanning across short reads.
-    /// It is kept for benchmarking purposes and backward compatibility.
-    ///
-    /// The closure receives a `&[u8]` slice representing the record (excluding the newline).
-    /// This avoids allocating a `String` or `Vec<u8>` for each record.
-    ///
-    /// # Errors
-    /// Returns any I/O error encountered while reading.
+    /// Compatibility alias for [Self::for_each_line].
     #[doc(hidden)]
-    pub fn for_each_line_legacy<F>(&mut self, mut func: F) -> io::Result<()>
+    pub fn for_each_line_legacy<F>(&mut self, func: F) -> io::Result<()>
     where
         F: FnMut(&[u8]) -> io::Result<()>,
     {
-        loop {
-            // Calculate available data from current position
-            let available = &self.buf[self.pos..self.len];
-
-            // Search for newline in available data
-            match memchr::memchr(b'\n', available) {
-                Some(idx) => {
-                    // Found a newline at `self.pos + idx`
-                    let record_end = self.pos + idx;
-
-                    // Handle potential CR before LF
-                    let mut content_end = record_end;
-                    if idx > 0 && self.buf[record_end - 1] == b'\r' {
-                        content_end -= 1;
-                    }
-
-                    Self::check_length(content_end - self.pos, self.limit)?;
-                    let record = &self.buf[self.pos..content_end];
-                    // Call the function
-                    // Interrupted advances past this line before returning the error.
-                    match func(record) {
-                        Ok(_) => {}
-                        Err(e) if e.kind() == io::ErrorKind::Interrupted => {
-                            // Advance position past the newline so next call starts correctly
-                            self.consumed += (record_end + 1 - self.pos) as u64;
-                            self.records += 1;
-                            self.pos = record_end + 1;
-                            return Err(e);
-                        }
-                        Err(e) => return Err(e),
-                    }
-
-                    // Advance position past the newline
-                    self.consumed += (record_end + 1 - self.pos) as u64;
-                    self.records += 1;
-                    self.pos = record_end + 1;
-                }
-                None => {
-                    // No newline found in current window.
-                    // We need to read more data.
-
-                    // If we have processed everything in the buffer, reset pos and len
-                    if self.pos >= self.len {
-                        self.pos = 0;
-                        self.len = 0;
-                    } else if self.pos > 0 {
-                        // Move leftover data to the beginning of the buffer
-                        // Use copy_within (memmove)
-                        self.buf.copy_within(self.pos..self.len, 0);
-                        self.len -= self.pos;
-                        self.pos = 0;
-                    }
-
-                    // Check if we need to grow the buffer
-                    // If buffer is full (len == capacity) and pos is 0, it means we have a record larger than buffer.
-                    Self::check_length(self.len, self.limit.saturating_add(1))?;
-                    if self.len == self.buf.len() {
-                        self.buf
-                            .resize((self.buf.len() * 2).min(self.limit.saturating_add(2)), 0);
-                    }
-
-                    // Read more data into the free space
-                    let read_len = self.reader.read(&mut self.buf[self.len..])?;
-                    if read_len == 0 {
-                        // EOF reached.
-                        // If we have leftover data, yield it as the last record (if not empty)
-                        if self.len > 0 {
-                            let mut content_end = self.len;
-                            if self.buf[content_end - 1] == b'\r' {
-                                content_end -= 1;
-                            }
-                            let record = &self.buf[0..content_end];
-                            Self::check_length(content_end, self.limit)?;
-                            func(record)?;
-                            self.records += 1;
-                            self.consumed += self.len as u64;
-                            self.len = 0;
-                        }
-                        self.eof = true;
-                        return Ok(());
-                    }
-                    self.len += read_len;
-                }
-            }
-        }
+        self.for_each_line(func)
     }
 
     /// Iterate over records using a closure.

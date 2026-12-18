@@ -72,7 +72,7 @@ SSE2、NEON 和 WASM SIMD128 都以 16 字节为一批。各平台生成掩码�
 对照本项目锁定的 simd-csv 0.11.1。src/line_reader.rs 的 read_line 在
 fill_buf 返回的字节上用 memchr 查 LF，跨块才保存未完成的行。其测试覆盖空输入、
 混合换行、连续空行和未终止的末行。scripts/methods-bench.sh 按读取方法比较耗时。
-examples/passthrough.rs 读出并重写记录，无法用来证明逐字节复制的性能或错误恢复语义。
+simd-csv 0.11.1 的 examples/passthrough.rs 读出并重写记录，无法用来证明逐字节复制的性能或错误恢复语义。
 
 HelixTSV 的整行回调和单行表头可共享一次 LF 搜索。保留现有连续缓冲区，
 跨块只扫描新字节。验收时检查密集 0xFF 不建立字段索引，覆盖短读、CRLF、
@@ -141,3 +141,5 @@ read_chunk 在剩余目标、当前缓冲和行长限制三者的最小值内反
 这段前缀中每行的长度都不会超过限制，可整段交付并批量统计 LF。
 末尾不足一行或目标落在行内时继续使用逐行扫描，保留超限恢复语义。
 实测见[同机交错对照](archive/PERFORMANCE_PLAN.md)。
+
+本库 examples/passthrough.rs 通过 read_header 移除首行，再用 copy_remainder_to 原样输出其余字节。

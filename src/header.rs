@@ -148,7 +148,7 @@ pub struct HeaderInfo {
 ///
 /// - Captures header according to the configured [`HeaderMode`]
 /// - Handles multi-file input (only captures header from first file)
-/// - Treats empty lines as data (not header) for robust streaming behavior
+/// - Counts physical lines in FirstLine and LinesN modes
 ///
 /// # Example
 ///
@@ -178,6 +178,7 @@ pub struct HeaderHandler {
     is_first_file: bool,
     /// For LinesN mode: tracks remaining lines to collect as header.
     lines_n_remaining: usize,
+    finished: bool,
 }
 
 impl HeaderHandler {
@@ -192,6 +193,7 @@ impl HeaderHandler {
             captured_header: None,
             is_first_file: true,
             lines_n_remaining,
+            finished: false,
         }
     }
 
@@ -210,107 +212,54 @@ impl HeaderHandler {
         self.captured_header.as_deref()
     }
 
-    /// Classifies a candidate header line. Empty lines are data and do not
-    /// decrement the remaining count in LinesN mode.
-    /// Use TsvReader::read_header_mode to count physical lines instead.
-    ///
-    /// Returns `Ok(true)` if the line was consumed as header,
-    /// `Ok(false)` if the line should be processed as data.
+    /// Feed one line without its terminator. True means consumed or skipped.
+    /// After the first data line, every line is data until [Self::end_of_file].
     pub fn process_first_line(&mut self, line: &[u8]) -> anyhow::Result<bool> {
-        if line.is_empty() {
+        if !self.config.enabled || self.finished {
             return Ok(false);
         }
-
-        if !self.config.enabled {
-            return Ok(false);
-        }
-
         match self.config.mode {
-            HeaderMode::FirstLine => self.process_first_line_mode(line),
-            HeaderMode::LinesN(n) => self.process_lines_n_mode(line, n),
-            HeaderMode::HashLines => self.process_hash_lines_mode(line, false),
-            HeaderMode::HashLines1 => self.process_hash_lines_mode(line, true),
-        }
-    }
-
-    fn process_first_line_mode(&mut self, line: &[u8]) -> anyhow::Result<bool> {
-        // First line is the header (empty lines are already filtered by process_first_line)
-        if self.is_first_file {
-            self.captured_header = Some(line.to_vec());
-            self.is_first_file = false;
-            return Ok(true);
-        }
-        Ok(false)
-    }
-
-    fn process_lines_n_mode(&mut self, line: &[u8], _n: usize) -> anyhow::Result<bool> {
-        // For streaming, LinesN mode captures the first N lines as header from the first file
-        if !self.is_first_file {
-            // Not the first file, don't collect header
-            return Ok(false);
-        }
-        if self.lines_n_remaining > 0 {
-            if let Some(ref mut h) = self.captured_header {
-                h.push(b'\n');
-                h.extend_from_slice(line);
-            } else {
-                self.captured_header = Some(line.to_vec());
-            }
-            self.lines_n_remaining -= 1;
-            return Ok(true);
-        }
-        // Header collection complete
-        self.is_first_file = false;
-        Ok(false)
-    }
-
-    fn process_hash_lines_mode(
-        &mut self,
-        line: &[u8],
-        include_next_line: bool,
-    ) -> anyhow::Result<bool> {
-        let is_hash = line.starts_with(b"#");
-
-        if is_hash {
-            // Hash lines are part of header
-            if self.is_first_file {
-                // Capture hash line
-                if self.captured_header.is_none() {
-                    self.captured_header = Some(Vec::new());
+            HeaderMode::FirstLine => self.finished = true,
+            HeaderMode::LinesN(_) => {
+                if self.lines_n_remaining == 0 {
+                    self.finished = true;
+                    return Ok(false);
                 }
-                if let Some(ref mut h) = self.captured_header {
-                    if !h.is_empty() {
-                        h.push(b'\n');
+                self.lines_n_remaining -= 1;
+                self.finished = self.lines_n_remaining == 0;
+            }
+            mode => {
+                if line.is_empty()
+                    && (mode == HeaderMode::HashLines || self.captured_header.is_none())
+                {
+                    return Ok(true);
+                }
+                if !line.starts_with(b"#") {
+                    self.finished = true;
+                    if mode == HeaderMode::HashLines || !self.is_first_file {
+                        return Ok(false);
                     }
-                    h.extend_from_slice(line);
                 }
             }
-            Ok(true)
-        } else if include_next_line && self.is_first_file {
-            // First non-hash line is also part of header (column names)
-            if let Some(ref mut h) = self.captured_header {
-                if !h.is_empty() {
-                    h.push(b'\n');
-                }
+        }
+        if self.is_first_file {
+            if let Some(h) = &mut self.captured_header {
+                h.push(10);
                 h.extend_from_slice(line);
             } else {
                 self.captured_header = Some(line.to_vec());
             }
-            self.is_first_file = false;
-            Ok(true)
-        } else {
-            // Not a hash line and we don't need to collect it
-            Ok(false)
         }
+        Ok(true)
     }
 
-    /// Marks the end of the first file.
+    /// Keep the first file's header. Later files skip only leading comments in hash modes.
     pub fn end_of_file(&mut self) {
         self.is_first_file = false;
-        // Reset lines_n_remaining for subsequent files
-        if let HeaderMode::LinesN(n) = self.config.mode {
-            self.lines_n_remaining = n;
-        }
+        self.finished = !matches!(
+            self.config.mode,
+            HeaderMode::HashLines | HeaderMode::HashLines1
+        );
     }
 }
 
@@ -405,17 +354,11 @@ mod tests {
     }
 
     #[test]
-    fn test_handler_first_line_empty_skipped() {
-        // HeaderHandler treats empty lines as data (not header)
-        // The reader API counts physical lines in LinesN mode
-        let config = HeaderConfig::new().enabled();
-        let mut handler = HeaderHandler::new(config);
-
-        // Empty line is treated as data
-        assert!(!handler.process_first_line(b"").unwrap());
-        // First non-empty line is header
-        assert!(handler.process_first_line(b"col1\tcol2").unwrap());
-        assert_eq!(handler.header(), Some(b"col1\tcol2".as_slice()));
+    fn test_handler_first_line_empty_captured() {
+        let mut handler = HeaderHandler::new(HeaderConfig::new().enabled().first_line());
+        assert!(handler.process_first_line(b"").unwrap());
+        assert!(!handler.process_first_line(b"A").unwrap());
+        assert_eq!(handler.header(), Some(b"".as_slice()));
     }
 
     #[test]
@@ -487,31 +430,19 @@ mod tests {
 
     #[test]
     fn test_handler_first_line_only_empty_lines() {
-        // HeaderHandler treats empty lines as data, not header
-        let config = HeaderConfig::new().enabled().first_line();
-        let mut handler = HeaderHandler::new(config);
-
-        // Empty lines are skipped
+        let mut handler = HeaderHandler::new(HeaderConfig::new().enabled().first_line());
+        assert!(handler.process_first_line(b"").unwrap());
         assert!(!handler.process_first_line(b"").unwrap());
-        assert!(!handler.process_first_line(b"").unwrap());
-        // First non-empty line is header
-        assert!(handler.process_first_line(b"col1\tcol2").unwrap());
-        assert_eq!(handler.header(), Some(b"col1\tcol2".as_slice()));
+        assert_eq!(handler.header(), Some(b"".as_slice()));
     }
 
     #[test]
     fn test_handler_lines_n_with_leading_empty() {
-        // LinesN mode: empty lines are treated as data (not counted as header)
-        let config = HeaderConfig::new().enabled().lines_n(2);
-        let mut handler = HeaderHandler::new(config);
-
-        // Empty lines are data
-        assert!(!handler.process_first_line(b"").unwrap());
-        assert!(!handler.process_first_line(b"").unwrap());
-        // First two non-empty lines are header
-        assert!(handler.process_first_line(b"# comment").unwrap());
-        assert!(handler.process_first_line(b"col1\tcol2").unwrap());
-        assert_eq!(handler.header(), Some(b"# comment\ncol1\tcol2".as_slice()));
+        let mut handler = HeaderHandler::new(HeaderConfig::new().enabled().lines_n(2));
+        assert!(handler.process_first_line(b"").unwrap());
+        assert!(handler.process_first_line(b"").unwrap());
+        assert!(!handler.process_first_line(b"A").unwrap());
+        assert_eq!(handler.header(), Some(b"\n".as_slice()));
     }
 
     #[test]
@@ -550,14 +481,8 @@ mod tests {
 
     #[test]
     fn test_handler_hash_lines_leading_empty() {
-        // HashLines mode with leading empty lines - empty lines are data
-        let config = HeaderConfig::new().enabled().hash_lines();
-        let mut handler = HeaderHandler::new(config);
-
-        // Empty line is data
-        assert!(!handler.process_first_line(b"").unwrap());
-        assert!(!handler.process_first_line(b"").unwrap());
-        // Hash line is header
+        let mut handler = HeaderHandler::new(HeaderConfig::new().enabled().hash_lines());
+        assert!(handler.process_first_line(b"").unwrap());
         assert!(handler.process_first_line(b"# comment").unwrap());
         assert_eq!(handler.header(), Some(b"# comment".as_slice()));
     }
@@ -765,7 +690,7 @@ pub struct Header {
     delimiter: char,
     /// Cache for field name to index lookup.
     /// Maps field name -> 0-based column index.
-    index_cache: Option<HashMap<String, usize>>,
+    index_cache: Option<HashMap<Vec<u8>, usize>>,
 }
 
 impl Header {
@@ -780,10 +705,17 @@ impl Header {
                 // Empty column names line means 0 columns
                 HashMap::new()
             } else {
-                let line = String::from_utf8_lossy(bytes);
-                line.split(delimiter)
+                let mut storage = [0; 4];
+                let sep = delimiter.encode_utf8(&mut storage).as_bytes();
+                let mut start = 0;
+                memchr::memmem::find_iter(bytes, sep)
+                    .chain([bytes.len()])
                     .enumerate()
-                    .map(|(idx, name)| (name.to_string(), idx))
+                    .map(|(idx, end)| {
+                        let name = bytes[start..end].to_vec();
+                        start = end + sep.len();
+                        (name, idx)
+                    })
                     .collect()
             }
         });
@@ -828,10 +760,15 @@ impl Header {
     ///
     /// Returns `Some(index)` if found, `None` otherwise.
     pub fn column_number(&self, name: &str) -> Option<usize> {
+        self.column_number_bytes(name.as_bytes())
+    }
+
+    /// Look up the last exact byte match, including non-UTF-8 names.
+    pub fn column_number_bytes(&self, name: &[u8]) -> Option<usize> {
         self.index_cache.as_ref()?.get(name).map(|i| i + 1)
     }
 
-    /// Returns the column names as a vector of strings.
+    /// Display names with invalid UTF-8 replaced. Use column_number_bytes for exact lookup.
     ///
     /// Returns `None` if no column names are available.
     pub fn column_names_list(&self) -> Option<Vec<String>> {

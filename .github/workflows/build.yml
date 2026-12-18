@@ -20,6 +20,7 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --locked --all-features --no-deps
       - run: sh benches/wasm/run.sh
       - run: cargo package --locked
       - run: cargo publish --locked --dry-run

@@ -23,7 +23,7 @@
 
 四个向量后端实现 DelimiterSearcher，共用行读取逻辑。AVX2 每次装入 32 字节，其余后端每次装入 16 字节，分别比较分隔符和 LF，合并匹配结果。掩码的最低置位对应下一个匹配。移除该位后可以继续处理同一批字节。剩余不足一个向量时逐字节检查，避免越界加载。
 
-`for_each_line` 和 `read_header` 共享按 LF 分行的路径。跨块只扫描新字节，输入中的 0xFF 不产生字段偏移。旧的 `for_each_line_legacy` 仅用于基准对照和兼容已有调用。
+`for_each_line` 和 `read_header` 共享按 LF 分行的路径。跨块只扫描新字节，输入中的 0xFF 不产生字段偏移。旧的 `for_each_line_legacy` 转发到 for_each_line，回调失败时同样已消费当前行。
 
 ## 验证改动
 

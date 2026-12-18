@@ -144,8 +144,8 @@ cols5 和 cols100 各 2000 行，后缀 0 表示交付整行，其他数字是�
 
 运行 `cargo bench --locked --bench strategies -- copy_to_vec --quick`。
 8 MiB 内存输入，复用输出容量，HelixTSV 两项包含读取器构造。
-本机快速采样的中心估计为标准库 58.54 GiB/s、通用复制 29.52 GiB/s、
-直接追加 57.33 GiB/s。测试不包含文件和管道，适用范围见[优化记录](OPTIMIZATION.md)。
+本机快速采样的中心估计为`std`（std::io::copy）58.54 GiB/s、`stream`（copy_remainder_to）29.52 GiB/s、
+`append`（append_remainder_to）57.33 GiB/s。测试不包含文件和管道，适用范围见[优化记录](OPTIMIZATION.md)。
 
 ## Linux 流式复制
 

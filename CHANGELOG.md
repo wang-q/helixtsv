@@ -2,6 +2,9 @@
 
 ## Unreleased - ReleaseDate
 
+- Stop header detection at data, count physical blank lines and restore input on header errors.
+- Match column names by exact bytes with Header::column_number_bytes.
+- Align legacy callback consumption with for_each_line.
 - Add split_chunks and TsvReader::read_chunk for record-aligned input.
 - Add TsvReader::append_remainder_to for direct, resumable vector output.
 - Scan whole lines and headers without building a field index for binary data.

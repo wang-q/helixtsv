@@ -12,7 +12,7 @@ offsets across rows.
 **Format boundary.** A tab always separates fields, even inside quotes.
 Use a CSV parser if your input needs escaping or quoted multiline fields.
 
-For streaming output, use `copy_remainder_to`. Version 0.2.1 adds `append_remainder_to` for direct output to a byte vector.
+For streaming output, use `copy_remainder_to`. For direct vector output, 0.2.1 or this branch provides `append_remainder_to`.
 
 ## Getting started
 
@@ -204,6 +204,8 @@ cargo bench --bench strategies
 [MIT](https://github.com/wang-q/helixtsv/blob/main/LICENSE)
 
 ## Record-aligned chunks
+
+Requires 0.2.1 or a checkout of this branch. The published 0.2.0 lacks these APIs.
 
 Use `split_chunks(bytes, n)` for up to n borrowed slices (zero requests one).
 For streams, reuse a vector. The byte target is soft because records stay intact.
