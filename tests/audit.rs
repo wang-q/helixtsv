@@ -89,3 +89,40 @@ fn failed_header_restores_original_line_endings() {
     r.copy_remainder_to(&mut raw).unwrap();
     assert_eq!(raw, input);
 }
+
+#[test]
+fn hash_prefix_is_local_to_each_file() {
+    for columns in [true, false] {
+        for with_header in [true, false] {
+            let config = HeaderConfig::new().enabled();
+            let mut h = HeaderHandler::new(if columns {
+                config.hash_lines1()
+            } else {
+                config.hash_lines()
+            });
+            if with_header {
+                assert!(h.process_first_line(b"#c").unwrap());
+                assert_eq!(h.process_first_line(b"cols").unwrap(), columns);
+            } else {
+                assert!(h.process_first_line(b"").unwrap());
+            }
+            let saved = h.header().map(Vec::from);
+            assert_eq!(saved.is_some(), with_header);
+            for (lines, expected) in [
+                (["", "#x", "d"], [true, true, false]),
+                (["#x", "", "#y"], [true, !columns, !columns]),
+                (["d", "", "#x"], [false; 3]),
+                (["", "", "#x"], [true; 3]),
+                (["", "#x", "d"], [true, true, false]),
+            ] {
+                h.end_of_file();
+                assert_eq!(
+                    lines.map(|s| h.process_first_line(s.as_bytes()).unwrap()),
+                    expected,
+                    "columns={columns}, with_header={with_header}, {lines:?}"
+                );
+                assert_eq!(h.header(), saved.as_deref());
+            }
+        }
+    }
+}

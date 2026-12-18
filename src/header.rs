@@ -179,6 +179,7 @@ pub struct HeaderHandler {
     /// For LinesN mode: tracks remaining lines to collect as header.
     lines_n_remaining: usize,
     finished: bool,
+    saw_comment: bool,
 }
 
 impl HeaderHandler {
@@ -194,6 +195,7 @@ impl HeaderHandler {
             is_first_file: true,
             lines_n_remaining,
             finished: false,
+            saw_comment: false,
         }
     }
 
@@ -229,12 +231,12 @@ impl HeaderHandler {
                 self.finished = self.lines_n_remaining == 0;
             }
             mode => {
-                if line.is_empty()
-                    && (mode == HeaderMode::HashLines || self.captured_header.is_none())
-                {
+                if line.is_empty() && (mode == HeaderMode::HashLines || !self.saw_comment) {
                     return Ok(true);
                 }
-                if !line.starts_with(b"#") {
+                if line.starts_with(b"#") {
+                    self.saw_comment = true;
+                } else {
                     self.finished = true;
                     if mode == HeaderMode::HashLines || !self.is_first_file {
                         return Ok(false);
@@ -253,9 +255,14 @@ impl HeaderHandler {
         Ok(true)
     }
 
-    /// Keep the first file's header. Later files skip only leading comments in hash modes.
+    /// Preserve the first header and restart prefix detection for each later file.
+    /// Both hash modes skip initial empty lines and leading comments. HashLines
+    /// also skips blanks among and after comments. In HashLines1 the first
+    /// non-comment after a comment starts data, even when empty. Other modes
+    /// keep every line of later files.
     pub fn end_of_file(&mut self) {
         self.is_first_file = false;
+        self.saw_comment = false;
         self.finished = !matches!(
             self.config.mode,
             HeaderMode::HashLines | HeaderMode::HashLines1

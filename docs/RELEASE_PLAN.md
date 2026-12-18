@@ -105,3 +105,8 @@ cargo llvm-cov --locked --all-features --summary-only --show-missing-lines -- --
 | 6 | 旧入口转发至 for_each_line，回调失败后记录已消费 |
 | 7、8、9 | 标明新版接口要求，区分两个 passthrough 示例，基准标签对齐 |
 | 10 | Build 与 Pages 检查全特性 Rustdoc，已本地检查工作流语法 |
+
+## 第二次独立审核（4465891）
+
+第 11 项要求逐文件重置注释识别状态。用 tests/audit.rs 对照首文件有无表头时后续各行的返回值，并检查首文件表头保持原样。
+修复前复现首文件有表头时三行均返回 false。修复后两组均返回 true、true、false，两种 Hash 模式的多文件组合测试通过。

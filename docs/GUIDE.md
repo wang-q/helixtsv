@@ -36,7 +36,7 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 
 例如输入依次为 `#run 7`、`gene\tdepth`、`ABC\t12`。选 HashLines 时，下一条记录为 gene 和 depth。选 HashLines1 时，下一条记录为 ABC 和 12。没有注释、首行非空时，HashLines1 直接把首行当作列名。LinesN(0) 返回 None 并保留全部输入，短文件可能只返回部分表头。
 
-逐行接口 `HeaderHandler::process_first_line` 接收去掉行尾的字节。首文件按上表处理，返回 true 表示已捕获或跳过，进入数据区后以 # 开头的行仍是数据。调用 end_of_file 后保留首文件表头，后续文件仅在 Hash 模式跳过开头注释，普通行作为数据。
+逐行接口 `HeaderHandler::process_first_line` 接收去掉行尾的字节。首文件按上表处理，返回 true 表示已捕获或跳过，进入数据区后以 # 开头的行仍是数据。调用 end_of_file 后保留首文件表头，后续文件的 FirstLine 和 LinesN 保留所有行。两种 Hash 模式逐文件跳过前导空行和开头注释。HashLines 还跳过注释间及紧随其后的空行。HashLines1 从注释后的第一条非注释行开始保留数据，即使该行为空。首文件是否有表头不影响这些规则。
 
 `read_header_mode` 暂存已读表头原始字节。I/O 错误或超限时恢复调用前的位置与输入，可直接重试。Hash 模式跳过空行时也识别文件末尾单独的 CR。
 

@@ -3,6 +3,7 @@
 ## Unreleased - ReleaseDate
 
 - Stop header detection at data, count physical blank lines and restore input on header errors.
+- Reset hash comment detection for each file while preserving the first header.
 - Match column names by exact bytes with Header::column_number_bytes.
 - Align legacy callback consumption with for_each_line.
 - Add split_chunks and TsvReader::read_chunk for record-aligned input.
