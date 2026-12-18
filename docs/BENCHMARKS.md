@@ -98,3 +98,16 @@ taskset -c 6 cargo bench --bench tsv_parse --bench tsv_reader -- --noplot --save
 | tsv_reader/simd_compare/sse2/10000rows_5cols | 174.540 (174.492–174.592) | 3.439 | 6 |
 | tsv_reader/simd_compare/sse2/1000rows_50cols | 157.495 (157.375–157.627) | 3.752 | 10 |
 | tsv_reader/simd_compare/sse2/1000rows_5cols | 17.282 (17.268–17.297) | 3.204 | 2 |
+
+## WASM SIMD128
+
+运行 `taskset -c 6 sh benches/wasm/run.sh`。Node.js 24.22.2 分别加载基础版和启用 +simd128 的模块。每版先对照逐行字节和字段偏移，再在模块内部生成 10000 行输入。逐字段访问，核对字段总数，交替执行两条路径，各预热 20 次并取随后 100 次吞吐量的中位数。单位为 GiB/s。
+
+| 构建 | 列数 | memchr2 | 自动路径 |
+| --- | ---: | ---: | ---: |
+| 基础 | 5 | 1.672 | 1.671 |
+| 基础 | 50 | 1.985 | 1.985 |
+| SIMD128 | 5 | 1.728 | 2.466 |
+| SIMD128 | 50 | 1.869 | 3.407 |
+
+基础版两列均调用 memchr2。启用 SIMD128 后，自动路径使用手写扫描器。选择发生在编译时。测试不包含浏览器文件读取和 JS 数据传输。

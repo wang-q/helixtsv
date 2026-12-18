@@ -5,7 +5,11 @@
 
 use crate::header::{HeaderInfo, HeaderMode};
 use crate::record::TsvRow;
-#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg(any(
+    all(target_arch = "wasm32", target_feature = "simd128"),
+    target_arch = "x86_64",
+    target_arch = "aarch64"
+))]
 use crate::simd::DelimiterSearcher;
 use std::io::{self, Read, Write};
 
@@ -285,7 +289,16 @@ impl<R: Read> TsvReader<R> {
             // SAFETY: NEON is available on all aarch64 CPUs
             unsafe { self.next_row_neon_internal(delimiter) }
         }
-        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+        // SAFETY: This module is compiled with simd128 enabled.
+        unsafe {
+            self.next_row_simd_internal::<crate::simd::SimdSearcher>(delimiter)
+        }
+        #[cfg(not(any(
+            all(target_arch = "wasm32", target_feature = "simd128"),
+            target_arch = "x86_64",
+            target_arch = "aarch64"
+        )))]
         {
             self.next_row_memchr2(delimiter)
         }
@@ -416,7 +429,11 @@ impl<R: Read> TsvReader<R> {
     ///
     /// This function is safe to call when `S` is a valid SIMD searcher for the current platform.
     #[inline(always)]
-    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg(any(
+        all(target_arch = "wasm32", target_feature = "simd128"),
+        target_arch = "x86_64",
+        target_arch = "aarch64"
+    ))]
     unsafe fn next_row_simd_internal<S: DelimiterSearcher>(
         &mut self,
         delimiter: u8,

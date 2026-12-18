@@ -14,7 +14,7 @@ assert_eq!(row.get_bytes(1), Some(&b"ABC"[..]));
 # Ok::<(), std::io::Error>(())
 ```
 
-The scanner uses SSE2 on x86_64, NEON on aarch64 and memchr on other targets.
+The scanner uses SSE2 on x86_64, NEON on aarch64 SIMD128 on wasm32 with +simd128, and memchr on other targets.
 Delimiters are literal bytes. There is no CSV quoting or type inference.
 See [design notes](docs/DESIGN.md) for scope and provenance.
 
