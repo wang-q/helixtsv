@@ -80,6 +80,20 @@ fn main() -> std::io::Result<()> {
 }
 ```
 
+### Check a TSV stream
+
+Run [the integrity example](https://github.com/wang-q/helixtsv/blob/main/examples/integrity.rs)
+from the repository root. It takes the first row as the header and checks
+the width of each remaining row without decoding the fields.
+
+```sh
+printf 'gene\tdepth\nABC\t12\nXYZ\t\n' | cargo run --quiet --example integrity
+# 2 data rows, 2 columns
+```
+
+A trailing tab counts as an empty field. A missing tab causes a nonzero
+exit with the first mismatched row (one-based) and byte offset (zero-based).
+
 ## Choosing a read path
 
 | Task | Start with | Work performed |
