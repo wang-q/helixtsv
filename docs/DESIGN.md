@@ -1,36 +1,37 @@
-# HelixTSV 的边界
+# HelixTSV 读取器设计
 
-首版从 TVA 提交 `5cd509f` 的 `src/libs/tsv` 提取 reader、record、header 和 simd，保留 MIT 许可、单元测试以及 tsv_reader 和 tsv_parse 两组基准。TVA 仍在使用原实现。
+[使用指南](GUIDE.md)描述输入和返回值。这里沿一次读取说明各模块如何配合。
 
-调用方提供实现 Read 的输入流。读取器复用缓冲区，按字节拆行和定位字段。列号从 1 开始。跨行保存数据时使用 TsvRecord 或复制所需字段。宿主负责文件打开、解压、类型推断、空值解释和表达式绑定。字段选择语法、排序键和连接策略留在 TVA。
+## 从字节到字段
 
-next_row 在 x86_64 使用 SSE2，在 aarch64 使用 NEON，wasm32 启用 +simd128 时使用手写 SIMD128，其余目标走 memchr2。整行和末字段均移除 CRLF，末行可以没有换行符，尾部分隔符保留空字段。tests/stream.rs 对照两条读取路径，覆盖小缓冲区、空字段和非 UTF-8 字节。
+`reader.rs` 持有输入缓冲区、未消费位置和字段结束位置数组。扫描器按顺序返回分隔符和 LF 的位置。读取器遇到分隔符时记录它相对行首的偏移，遇到 LF 时检查前一个字节是否为 CR，再记录有效内容长度。
 
-## 验证
+例如 `A\t\tBC\r\n` 的行内容为 `A\t\tBC`，结束位置为 `[1, 2, 5]`。第一列从 0 开始，其余列从上一个结束位置加 1 开始。第二列的范围是 `2..2`，第三列是 `3..5`。取第三列只需要两次偏移访问，无须重新寻找制表符。
+
+`record.rs` 的 Row 接口让借用行和持有记录都能按列取字节。读取器在行之间清空并复用位置数组。长行跨越缓冲区时，读取器把未完成的部分移到前端，必要时扩大缓冲区。当前 SIMD 路径会重新扫描保留的部分。因此单遍指同时定位行和字段，跨缓冲区时仍可能重复访问字节。
+
+`header.rs` 将注释和列名分开保存。表头可跨多次读取使用，因此它拥有自己的字节。宿主负责文件打开、解压、类型推断和计算。
+
+## 扫描后端
+
+| 编译目标 | next_row 的实现 |
+| --- | --- |
+| x86_64 | simd/sse2.rs |
+| aarch64 | simd/neon.rs |
+| wasm32 且启用 simd128 | simd/wasm.rs |
+| 其他目标 | next_row_memchr2 |
+
+三个向量后端实现 DelimiterSearcher，共用行读取逻辑。每次装入 16 字节，分别比较分隔符和 LF，合并匹配结果。掩码的最低置位对应下一个匹配。移除该位后可以继续处理同一批字节。剩余不足 16 字节时逐字节检查，避免越界加载。
+
+`for_each_line` 以 0xFF 作为内部占位分隔符。即使输入含此字节，回调仍接收整行，只是内部会多记录位置。旧的 `for_each_line_legacy` 仍用于表头读取和基准对照。
+
+## 验证改动
 
 ```sh
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo build --lib --target wasm32-unknown-unknown
-RUSTFLAGS='-C target-feature=+simd128' cargo build --lib --target wasm32-unknown-unknown
-cargo bench --bench tsv_reader
-cargo bench --bench tsv_parse
+sh benches/wasm/run.sh
 ```
 
-## 选择读取方式
-
-只复制或检查整行时用 `for_each_line`。需要按列访问时用 `next_row` 或 `for_each_row`，一次定位制表符和换行符。SIMD 每次比较 16 个字节，按掩码逐个取出匹配位置，尾部不足 16 字节时逐字节检查。跨缓冲区的行需要搬移未完成的部分，SIMD 路径会重新扫描这部分内容。借用行能省去逐字段复制，不能消除缓冲区搬移。
-
-## 表头
-
-每个输入流在读取数据前调用 `read_header_mode`。没有表头时直接读数据。FirstLine 取第一行，LinesN 取指定行数，两者都计入空行。HashLines 取开头连续的井号行，HashLines1 再取下一行作为列名。跨文件是否复用列名、重排字段或输出一次表头由宿主决定。
-
-## 迁移来源
-
-- [原表头约定](../reference/tva/conventions.md)保留 TVA 的命令行语义。
-- [原解析器设计与性能记录](../reference/tva/design.md)保留格式选择、SIMD 实现和历史比较。
-- [原开发笔记](../reference/tva/developer.md)记录字段迭代器提案。
-- [基准说明与实测](BENCHMARKS.md)列出当前测试输入、复现方法和结果。TVA 的命令级比较、聚合和表达式基准仍在原仓库。
-
-- [TSV 解析优化历程](../reference/tva/optimization.md)收录早期解析器设计、seps 字段实验、simd-csv 与 memchr 对照，以及 SSE2 和 AVX2 的取舍。
+`tests/stream.rs` 用小缓冲区对照自动路径和 memchr2，覆盖跨行、空字段和非 UTF-8。WASM 脚本需要 Node.js 与 wasm32-unknown-unknown 目标，会运行基础版和 SIMD128 版。修改搜索器时还应在对应架构上执行[基准测试](BENCHMARKS.md)。[优化历程](OPTIMIZATION.md)说明不同工作量的测量结果为何不能直接比较。

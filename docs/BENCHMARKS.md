@@ -1,6 +1,6 @@
 # TSV 读取基准
 
-两组 Criterion 基准来自 TVA 的 5cd509f，沿用原测试标识，名称含 tva 的用例现在调用 helixtsv。数据在内存中生成，计时不包括文件系统、解压和下游求值。
+两组 Criterion 基准都测量 HelixTSV。为便于比较历次运行，部分用例沿用 tva_ 前缀。数据在内存中生成，计时不包括文件系统、解压和下游求值。
 
 | 组 | 测量内容 |
 | --- | --- |
@@ -28,7 +28,7 @@ Linux x86_64，AMD Ryzen 9 7945HX，rustc 1.100.1，Criterion 0.8.2，固定逻�
 taskset -c 6 cargo bench --bench tsv_parse --bench tsv_reader -- --noplot --save-baseline full
 ```
 
-时间为每次处理完整输入的微秒数，线性采样用斜率，平坦采样用均值，括号为 95% 置信区间。异常样本按 Criterion 标记计数，未手动剔除。CSV 对照消费记录，部分算法逐字段消费，不能据此直接比较完整命令性能。[TVA 历史数据](../reference/tva/design.md)另存。
+时间为每次处理完整输入的微秒数，线性采样用斜率，平坦采样用均值，括号为 95% 置信区间。异常样本按 Criterion 标记计数，未手动剔除。CSV 对照消费记录，部分算法逐字段消费，不能据此直接比较完整命令性能。早期扫描原型的结果见[优化历程](OPTIMIZATION.md)。
 
 ### 相同输入逐字段访问
 

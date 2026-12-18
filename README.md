@@ -14,8 +14,13 @@ assert_eq!(row.get_bytes(1), Some(&b"ABC"[..]));
 # Ok::<(), std::io::Error>(())
 ```
 
-The scanner uses SSE2 on x86_64, NEON on aarch64 SIMD128 on wasm32 with +simd128, and memchr on other targets.
-Delimiters are literal bytes. There is no CSV quoting or type inference.
-See [design notes](docs/DESIGN.md) for scope and provenance.
+Fields are raw bytes. Quotes are literal and the caller chooses how to interpret values.
+The reader selects SSE2 on x86_64, NEON on aarch64, and SIMD128 on wasm32
+when compiled with `+simd128`. Other builds use `memchr2`.
 
-See the [benchmark guide and measurements](docs/BENCHMARKS.md).
+## Documentation
+
+- [Read rows, handle headers and keep records](docs/GUIDE.md)
+- [Buffer management and SIMD backends](docs/DESIGN.md)
+- [Optimization experiments and design decisions](docs/OPTIMIZATION.md)
+- [Reproduce the native and WebAssembly benchmarks](docs/BENCHMARKS.md)
