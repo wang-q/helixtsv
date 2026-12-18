@@ -101,3 +101,42 @@ fn long_record_is_never_split() {
     assert_eq!(reader.next_row(9).unwrap().unwrap().as_line(), b"tail");
     assert_eq!(reader.position(), (200006, 2));
 }
+
+#[test]
+fn differential_chunks() {
+    let mut seed = 17u32;
+    for case in 0..4096 {
+        let bytes: Vec<_> = (0..case % 257)
+            .map(|_| {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                match seed >> 28 {
+                    0 => 10,
+                    1 => 13,
+                    _ => (seed >> 8) as u8,
+                }
+            })
+            .collect();
+        let target = 1 + case % 67;
+        let mut reader = TsvReader::with_capacity(bytes.as_slice(), 1 + case % 31);
+        let mut buf = vec![];
+        let mut lines = bytes.split_inclusive(|&c| c == 10);
+        let mut pos = (0, 0);
+        loop {
+            let mut expected = vec![];
+            while expected.len() < target {
+                let Some(line) = lines.next() else { break };
+                expected.extend_from_slice(line);
+                pos.0 += line.len() as u64;
+                pos.1 += 1;
+            }
+            assert_eq!(reader.read_chunk(&mut buf, target).unwrap(), expected.len());
+            assert_eq!(buf, expected, "case {case}");
+            assert_eq!(reader.position(), pos);
+            if buf.is_empty() {
+                break;
+            }
+        }
+        assert_eq!(reader.read_chunk(&mut buf, target).unwrap(), 0);
+        assert_eq!(split_chunks(&bytes, case % 37).concat(), bytes);
+    }
+}

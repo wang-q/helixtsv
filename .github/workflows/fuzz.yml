@@ -19,7 +19,7 @@ jobs:
       - if: matrix.sanitizer == 'address'
         run: rustup toolchain install nightly --profile minimal && rustup override set nightly
       - run: |
-          for name in reader differential record header streaming; do
+          for name in reader differential record header streaming chunks; do
             cargo fuzz run --sanitizer ${{ matrix.sanitizer }} "$name" -- -runs=10000 -max_len=512 || exit 1
           done
       - uses: actions/upload-artifact@v4

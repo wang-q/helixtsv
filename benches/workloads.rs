@@ -71,19 +71,13 @@ fn projections(name: &str, data: &[u8], width: usize) {
 }
 
 fn chunks(data: &[u8], count: usize) -> Vec<usize> {
-    let mut cuts = vec![0];
-    for i in 1..count {
-        let pos = data.len() * i / count;
-        cuts.push(memchr::memchr(10, &data[pos..]).map_or(data.len(), |j| pos + j + 1));
-    }
-    cuts.push(data.len());
     std::thread::scope(|s| {
-        let jobs: Vec<_> = cuts
-            .windows(2)
+        let jobs: Vec<_> = helixtsv::split_chunks(data, count)
+            .into_iter()
             .map(|p| {
                 s.spawn(move || {
                     let mut lengths = vec![];
-                    TsvReader::new(&data[p[0]..p[1]])
+                    TsvReader::new(p)
                         .for_each_line(|l| {
                             lengths.push(l.len());
                             Ok(())

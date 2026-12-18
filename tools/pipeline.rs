@@ -1,5 +1,5 @@
 use helixtsv::{Row, TsvReader};
-use std::io::{self, BufRead, Read, Write};
+use std::io::{self, Read, Write};
 use std::sync::mpsc::sync_channel;
 use std::thread;
 
@@ -19,16 +19,10 @@ fn process(input: impl Read, mut out: impl Write, min: u64) -> io::Result<u64> {
     })?;
     Ok(sum)
 }
-fn block(r: &mut impl BufRead, size: usize) -> io::Result<Vec<u8>> {
-    let mut v = Vec::with_capacity(size + 256);
-    r.take(size as u64).read_to_end(&mut v)?;
-    if v.len() == size && !v.ends_with(b"\n") {
-        let n = r.take(1 << 20).read_until(10, &mut v)?;
-        if n == 1 << 20 && !v.ends_with(b"\n") {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-    }
-    Ok(v)
+fn block(r: &mut TsvReader<impl Read>, size: usize) -> io::Result<Vec<u8>> {
+    let mut buf = Vec::with_capacity(size + 256);
+    r.read_chunk(&mut buf, size)?;
+    Ok(buf)
 }
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().collect();
@@ -42,7 +36,7 @@ fn main() -> io::Result<()> {
     assert!(workers > 0);
     let size = args[2].parse::<usize>().unwrap() * 1024;
     let min = args[3].parse().unwrap();
-    let mut input = io::BufReader::with_capacity(65536, io::stdin().lock());
+    let input = io::BufReader::with_capacity(65536, io::stdin().lock());
     let mut output = io::BufWriter::with_capacity(65536, io::stdout().lock());
     let work = |v: Vec<u8>| -> io::Result<_> {
         let mut out = vec![];
@@ -53,6 +47,8 @@ fn main() -> io::Result<()> {
     if mode == "serial" {
         total = process(input, &mut output, min)?;
     } else {
+        let mut input = TsvReader::new(input);
+        input.set_max_line_len(Some(1 << 20));
         let mut accept = |result: io::Result<(u64, Vec<u8>)>| -> io::Result<()> {
             let (sum, out) = result?;
             total += sum;

@@ -31,8 +31,8 @@
 | P0 | 版本一致性 | 核对标签、清单、README、最新发布记录和注册表包内提交。任一不符即停止 |
 | P0 | Codecov | 保留 LCOV 下载，main 上传报告，核对 README 徽章 |
 | P1 | Miri | 每周运行库单元测试，检查 SIMD 访问 |
-| P1 | AddressSanitizer | nightly 下五个 fuzz 目标各运行一万次，失败保留输入 |
-| P1 | 功能 fuzz | 手动触发后核对五个目标的运行日志 |
+| P1 | AddressSanitizer | nightly 下六个 fuzz 目标各运行一万次，失败保留输入 |
+| P1 | 功能 fuzz | 手动触发后核对六个目标的运行日志 |
 | P1 | Dependabot | 独立检查根目录与 fuzz 清单 |
 | P1 | 外部消费者 | 解包后分别测试默认配置与 avx2 |
 | P1 | API 兼容 | 发版前在候选版本上运行 cargo semver-checks，对比已发布版本并审核破坏性变更 |
@@ -52,3 +52,16 @@ Reader benchmarks 每周在 Linux 运行 `cargo bench --locked --bench tsv_reade
 从 Actions 下载 reader-提交号 归档，先比较 environment.txt 的 CPU 和工具链，
 再比较 results.txt 和各场景的估计值。归档受 Actions 保留期限制。
 配图检查固定使用 HelixLang v0.3.2 的 Linux 二进制，升级时一起核对校验和与出图差异。
+
+## 分块接口工程验收
+
+| 工作 | 验收方法 |
+| --- | --- |
+| 流式集成 | 用 read_chunk 替换流水线原型。复测文件、gzip、慢输出、峰值 RSS 与失败退出，独立保留结果 |
+| 差分测试 | 按 LF 切分作为参考，验证拼接、块边界、记录计数、超限重试和重复 EOF |
+| 模糊测试 | 将分块目标接入独立 fuzz 包和定期任务，核对任意字节和可变容量 |
+| 按需访问 | 依据真实窄表与宽表实验决定是否需要新接口 |
+| 公开 API | 核对单位、零参数、失败后的消费位置与 Rustdoc 示例 |
+| 工具整理 | 删除已替代的分块算法，区分历史原型结果与正式接口复测 |
+
+本轮只验收库和宿主示例，不执行发版操作。
