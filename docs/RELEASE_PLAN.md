@@ -3,7 +3,7 @@
 - [使用指南](GUIDE.md)记录一基列号、位置、行长、分隔符及表头。升级时见 [CHANGELOG](../CHANGELOG.md)。
 - [读取器设计](DESIGN.md)和[优化记录](OPTIMIZATION.md)覆盖字段迭代、记录复用、增量扫描和后端选择。
 - [性能基线](BENCHMARKS.md)包含 79 组原生测量、WASM 和单独的 AVX2 成对复测。原生主表早于 AVX2 可选后端。
-- [随机测试](FUZZ.md)独立运行。固定差分测试比较 8192 组输入。Miri 此前在旧 nightly 上对位置与记录做过 9 项检查，未覆盖新增 AVX2。
+- [随机测试](FUZZ.md)独立运行。固定差分测试比较 8192 组输入。Miri 与 AddressSanitizer 的运行范围见随机测试说明。
 - Linux 全功能行覆盖率 96.06%，低于 98% 目标。覆盖率包含手动计时测试，不代表其他平台。ARM64 实机性能未测。
 
 ## 发布顺序
@@ -12,3 +12,35 @@
 2. 核对 Rust 1.97.1、严格 rustdoc、WASM 两版。执行 cargo package --locked 后运行 sh tools/consumer.sh，从解包产物测试公开接口。
 3. 使用 `cargo release patch` 预演，按实际版本级别替换 patch。核对 README、CHANGELOG 和版本号，获得授权后执行 `cargo release patch --execute`，由 cargo-release 统一提交、发布、打标签并推送。
 4. 核对 crates.io 发布包的 .cargo_vcs_info.json 与远端 v版本号 标签指向同一提交，检查 CI 和 GitHub Release。若注册表已成功发布而标签缺失，在已核实的发布提交上使用 `cargo release tag` 预演补签，避免重复发布。
+
+## 持续维护与发布验收
+
+以下是自动化的实施计划和验收标准。首次启用时核对 Actions 日志，配置文件存在不能证明任务已运行。
+
+| 优先级 | 工作 | 验收方法 |
+| --- | --- | --- |
+| P0 | GitHub Release | cargo release 推送正式版本标签后，用对应 CHANGELOG 段落创建 Release。重跑保留已有说明，不再上传 crate |
+| P0 | 版本一致性 | 核对标签、清单、README、最新发布记录和注册表包内提交。任一不符即停止 |
+| P0 | Codecov | 保留 LCOV 下载，main 上传报告，核对 README 徽章 |
+| P1 | Miri | 每周运行库单元测试，检查 SIMD 访问 |
+| P1 | AddressSanitizer | nightly 下五个 fuzz 目标各运行一万次，失败保留输入 |
+| P1 | 功能 fuzz | 手动触发后核对五个目标的运行日志 |
+| P1 | Dependabot | 独立检查根目录与 fuzz 清单 |
+| P1 | 外部消费者 | 解包后分别测试默认配置与 avx2 |
+| P1 | API 兼容 | 发版前在候选版本上运行 cargo semver-checks，对比已发布版本并审核破坏性变更 |
+| P2 | 性能趋势 | 每周保存 Criterion 快速采样、提交和运行环境。只作趋势参考，发布数据仍按完整基准复测 |
+| P2 | 基准配图 | 从表格重建 HXS 和 SVG，检查与仓库一致 |
+| P2 | 内部链接 | 检查 README 与 docs 中指向仓库文件的链接，失效时报告来源 |
+
+发布前检查 main 上的 Build 和最近一次定期任务。发布后核对标签、Release 和注册表提交。
+
+Build 使用 OIDC 向 Codecov 上传 main 的 LCOV。首次推送后核对报告对应的提交。
+API 检查在候选提交上执行 `cargo semver-checks --all-features`。正式标签工作流
+只读注册表，若下载延迟导致验证失败，可在注册表可用后重跑原任务。
+本地复核时在对应标签的工作树运行 `python3 tools/release.py v0.2.0 /path/to/helixtsv-0.2.0.crate`，
+脚本成功时输出该版说明。
+
+Reader benchmarks 每周在 Linux 运行 `cargo bench --locked --bench tsv_reader -- --quick`，
+从 Actions 下载 reader-提交号 归档，先比较 environment.txt 的 CPU 和工具链，
+再比较 results.txt 和各场景的估计值。归档受 Actions 保留期限制。
+配图检查固定使用 HelixLang v0.3.2 的 Linux 二进制，升级时一起核对校验和与出图差异。

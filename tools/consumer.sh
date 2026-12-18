@@ -9,3 +9,4 @@ printf '[package]\nname="consumer"\nversion="0.1.0"\nedition="2021"\n[dependenci
 touch "$tmp/src/lib.rs"
 cp -r tests "$tmp/tests"
 cargo test --manifest-path "$tmp/Cargo.toml" --tests
+cargo test --manifest-path "$tmp/Cargo.toml" --tests --features helixtsv/avx2

@@ -1,0 +1,27 @@
+name: GitHub Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$TAG^{commit}")"
+          curl -fsSL --retry 6 --retry-all-errors "https://static.crates.io/crates/helixtsv/helixtsv-${TAG#v}.crate" -o "$RUNNER_TEMP/package.crate"
+          python3 tools/release.py "$TAG" "$RUNNER_TEMP/package.crate" > "$RUNNER_TEMP/notes.md"
+      - run: cargo test --locked --all-features
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" || gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

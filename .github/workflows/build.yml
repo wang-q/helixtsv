@@ -31,6 +31,9 @@ jobs:
       - run: rustup toolchain install 1.97.1 --profile minimal
       - run: cargo +1.97.1 check --locked --lib --all-features
   coverage:
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,3 +44,30 @@ jobs:
         with:
           name: coverage
           path: coverage.lcov
+      - uses: codecov/codecov-action@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          use_oidc: true
+          files: coverage.lcov
+          fail_ci_if_error: true
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/links.py
+      - run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL https://github.com/wang-q/helixlang/releases/download/v0.3.2/hxs-x86_64-unknown-linux-gnu.tar.gz -o hxs.gz
+          echo "0e2e1a8862b10e74280969b95b94bb915820fe042474139f115e96a289f1152c  hxs.gz" | sha256sum -c -
+          tar xzf hxs.gz hxs
+      - run: |
+          HXS="$RUNNER_TEMP/hxs" python3 tools/plot.py
+          git diff --exit-code -- docs/figures
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks@0.52.0
+      - run: cargo semver-checks --all-features

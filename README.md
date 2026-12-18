@@ -2,7 +2,7 @@
 
 Current release: 0.2.0
 
-[![Build](https://github.com/wang-q/helixtsv/actions/workflows/build.yml/badge.svg)](https://github.com/wang-q/helixtsv/actions/workflows/build.yml) · [API](https://wang-q.github.io/helixtsv/) · [Releases](https://github.com/wang-q/helixtsv/releases)
+[![Build](https://github.com/wang-q/helixtsv/actions/workflows/build.yml/badge.svg)](https://github.com/wang-q/helixtsv/actions/workflows/build.yml) · [![Coverage](https://codecov.io/gh/wang-q/helixtsv/branch/main/graph/badge.svg)](https://codecov.io/gh/wang-q/helixtsv) · [API](https://wang-q.github.io/helixtsv/) · [Releases](https://github.com/wang-q/helixtsv/releases)
 
 HelixTSV streams tab-separated bytes from any Rust `Read` source. Use it to
 filter records, extract named columns or inspect binary fields without
