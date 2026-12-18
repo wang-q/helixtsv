@@ -139,6 +139,7 @@ retain the original line endings and any unterminated final row.
 
 - LF, CRLF and an unterminated final row are supported. An empty line
   contains one empty field. Rows may have different widths.
+  Row readers strip one trailing CR even at EOF without LF. Raw chunks retain it.
 - `get_bytes` distinguishes a missing field from an empty slice.
   `get_str` returns `None` for both missing fields and invalid UTF-8.
 - Save `reader.position()` before reading a row to get its starting byte
