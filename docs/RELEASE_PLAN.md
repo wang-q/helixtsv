@@ -19,3 +19,7 @@
 - SIMD 内部仅在相应目标启用。三条向量加载路径在剩余至少 16 字节时才读取，余下字节独立处理。Linux SSE2 和 Node WASM 两版运行通过，Apple ARM64 只做交叉检查。未在本机运行 NEON 或浏览器。
 - [完整测量](BENCHMARKS.md)保留 53 个不重复场景，每项 100 个样本。顺序重测受并行作业影响的窄表场景和 WASM。测量期间补充的表头处理不参与计时。
 - 注册表上传前运行 cargo package --locked、sh tools/consumer.sh 和 cargo publish --locked --dry-run。此次只预演。新工作流还需远端验证。
+
+## 公开接口测试复核
+
+对照 medialab/simd-csv 的 a7c2b5b，借鉴 line_reader 的跨块 CRLF、records 的记录复用、reader 的字节表头和 fuzz/fuzz_targets/reader 的任意字节遍历。tests/lines.rs 对照两种整行接口，tests/records.rs 覆盖向量边界和持有记录，tests/headers.rs 检查表头读写、重名和短写。保留 TSV 字节语义，BOM 和引号按原字节读取。没有引入 CSV 引号解析、反向读取或序列化。tools/consumer.sh 用打包产物执行全部集成测试。

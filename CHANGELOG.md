@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0 (unreleased)
+- Count duplicate and unnamed columns in Header::column_count.
 
 - Use one-based Row::get_bytes instead of TsvRecord::get. Replace Header::get_index with Header::column_number and remove manual increments.
 - Use TsvRow::as_line and field_count instead of raw fields. An empty row has one empty field.

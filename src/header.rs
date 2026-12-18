@@ -858,7 +858,9 @@ impl Header {
     ///
     /// Returns `None` if no column names are available.
     pub fn column_count(&self) -> Option<usize> {
-        self.index_cache.as_ref().map(|cache| cache.len())
+        self.index_cache
+            .as_ref()
+            .map(|cache| cache.values().max().map_or(0, |last| last + 1))
     }
 }
 

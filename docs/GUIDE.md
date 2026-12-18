@@ -49,3 +49,5 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 
 [读取器设计](DESIGN.md)解释字段位置及缓冲区的复用方式。
 按列名访问时，Header::column_number 的结果可以直接传给 Row::get_bytes。
+
+重复列名和空名称都占用实际列。column_count 返回列数，column_number 对重名列返回最后一次出现的位置。
