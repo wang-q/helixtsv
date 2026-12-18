@@ -1,6 +1,9 @@
-# Changelog
+# Change Log
 
-## 0.2.0
+## Unreleased - ReleaseDate
+
+## 0.2.0 - 2026-12-18
+
 - Reject CR and LF in streaming field separators. Replace public Header.column_names with the read-only column_names() accessor.
 - Add opt-in AVX2 scanning with runtime SSE2 fallback on x86_64.
 - Track consumed bytes and parsed records, expose field ranges and support optional line length limits.

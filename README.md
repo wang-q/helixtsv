@@ -1,5 +1,7 @@
 # HelixTSV
 
+Current release: 0.2.0
+
 [![Build](https://github.com/wang-q/helixtsv/actions/workflows/build.yml/badge.svg)](https://github.com/wang-q/helixtsv/actions/workflows/build.yml) · [API](https://wang-q.github.io/helixtsv/) · [Releases](https://github.com/wang-q/helixtsv/releases)
 
 HelixTSV streams tab-separated bytes from any Rust `Read` source. Use it to
@@ -12,7 +14,7 @@ Use a CSV parser if your input needs escaping or quoted multiline fields.
 
 ## Getting started
 
-These examples target the **0.2.0 API** and Rust 1.97.1 or
+These examples require Rust 1.97.1 or
 later. For a registry dependency, add this to its Cargo.toml.
 
 ```toml

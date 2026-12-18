@@ -10,4 +10,5 @@
 
 1. 执行 cargo fmt --check、cargo clippy --all-targets --all-features -- -D warnings、cargo test --locked、cargo test --locked --all-features 和 cargo test --locked --examples。
 2. 核对 Rust 1.97.1、严格 rustdoc、WASM 两版。执行 cargo package --locked 后运行 sh tools/consumer.sh，从解包产物测试公开接口。
-3. 执行 cargo publish --locked --dry-run。核对提交与远端 CI，通过后执行已授权的注册表发布，确认版本可下载。
+3. 使用 `cargo release patch` 预演，按实际版本级别替换 patch。核对 README、CHANGELOG 和版本号，获得授权后执行 `cargo release patch --execute`，由 cargo-release 统一提交、发布、打标签并推送。
+4. 核对 crates.io 发布包的 .cargo_vcs_info.json 与远端 v版本号 标签指向同一提交，检查 CI 和 GitHub Release。若注册表已成功发布而标签缺失，在已核实的发布提交上使用 `cargo release tag` 预演补签，避免重复发布。
