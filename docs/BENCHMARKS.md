@@ -9,6 +9,12 @@
 | methods | 比较只取行和取行后再拆列的成本 |
 | allocation_overhead | 比较记录所有字段位置、用输入中不存在的分隔符和只读行。差值包含扫描和写入偏移量的时间，不能直接当作分配耗时 |
 
+## 逐字段读取
+
+![原生 SSE2 在 5 列时达到 memchr2 的 1.40–1.50 倍，50 列时达到 1.68–1.72 倍](figures/native.svg)
+
+右侧倍数为自动路径吞吐量除以同组 memchr2 吞吐量。原生 x86_64 自动选择 SSE2。相同行数下，50 列输入的相对收益高于 5 列输入。[查看 WASM 对照](#wasm-simd128)。
+
 ## 复现
 
 ```sh
@@ -29,13 +35,6 @@ taskset -c 6 cargo bench --bench tsv_parse --bench tsv_reader -- --noplot --save
 ```
 
 时间为每次处理完整输入的微秒数，线性采样用斜率，平坦采样用均值，括号为 95% 置信区间。异常样本按 Criterion 标记计数，未手动剔除。CSV 对照消费记录，部分算法逐字段消费，不能据此直接比较完整命令性能。早期扫描原型的结果见[优化历程](OPTIMIZATION.md)。
-
-### 相同输入逐字段访问
-
-- 10000rows_50cols 自动选择吞吐量为 memchr2 的 1.68 倍。
-- 10000rows_5cols 自动选择吞吐量为 memchr2 的 1.40 倍。
-- 1000rows_50cols 自动选择吞吐量为 memchr2 的 1.72 倍。
-- 1000rows_5cols 自动选择吞吐量为 memchr2 的 1.50 倍。
 
 ### 全部测量
 
@@ -103,6 +102,8 @@ taskset -c 6 cargo bench --bench tsv_parse --bench tsv_reader -- --noplot --save
 
 运行 `taskset -c 6 sh benches/wasm/run.sh`。Node.js 24.22.2 分别加载基础版和启用 +simd128 的模块。每版先对照逐行字节和字段偏移，再在模块内部生成 10000 行输入。逐字段访问，核对字段总数，交替执行两条路径，各预热 20 次并取随后 100 次吞吐量的中位数。单位为 GiB/s。
 
+![WASM 基础版两条路径接近，启用 SIMD128 后分别达到 1.43 和 1.82 倍](figures/wasm.svg)
+
 | 构建 | 列数 | memchr2 | 自动路径 |
 | --- | ---: | ---: | ---: |
 | 基础 | 5 | 1.672 | 1.671 |
@@ -111,3 +112,8 @@ taskset -c 6 cargo bench --bench tsv_parse --bench tsv_reader -- --noplot --save
 | SIMD128 | 50 | 1.869 | 3.407 |
 
 基础版两列均调用 memchr2。启用 SIMD128 后，自动路径使用手写扫描器。选择发生在编译时。测试不包含浏览器文件读取和 JS 数据传输。
+
+
+## 重绘
+
+在仓库根目录运行 `python3 tools/plot.py`。脚本读取本页两张数据表，将 HelixLang 源码和 SVG 写入 `docs/figures/`。默认使用相邻仓库的 `helixlang/target/release/hxs`，也可用环境变量 HXS 指定可执行文件路径。原生和 WASM 采用不同采样方法，倍数只在各自组内比较。
