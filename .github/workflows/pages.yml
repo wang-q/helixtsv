@@ -1,0 +1,22 @@
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
+          echo '<meta http-equiv="refresh" content="0;url=helixtsv/">' >target/doc/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/doc
+      - uses: actions/deploy-pages@v4

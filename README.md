@@ -1,5 +1,7 @@
 # HelixTSV
 
+[![Build](https://github.com/wang-q/helixtsv/actions/workflows/build.yml/badge.svg)](https://github.com/wang-q/helixtsv/actions/workflows/build.yml) · [API](https://wang-q.github.io/helixtsv/) · [Releases](https://github.com/wang-q/helixtsv/releases)
+
 Read tab-separated bytes from any Rust reader. Fields use one-based indices.
 A borrowed row stays valid until the next mutable operation on the reader.
 
@@ -20,7 +22,7 @@ when compiled with `+simd128`. Other builds use `memchr2`.
 
 ## Documentation
 
-- [Read rows, handle headers and keep records](docs/GUIDE.md)
-- [Buffer management and SIMD backends](docs/DESIGN.md)
-- [Optimization experiments and design decisions](docs/OPTIMIZATION.md)
-- [Reproduce the native and WebAssembly benchmarks](docs/BENCHMARKS.md)
+- [Read rows, handle headers and keep records](https://github.com/wang-q/helixtsv/blob/main/docs/GUIDE.md)
+- [Buffer management and SIMD backends](https://github.com/wang-q/helixtsv/blob/main/docs/DESIGN.md)
+- [Optimization experiments and design decisions](https://github.com/wang-q/helixtsv/blob/main/docs/OPTIMIZATION.md)
+- [Reproduce the native and WebAssembly benchmarks](https://github.com/wang-q/helixtsv/blob/main/docs/BENCHMARKS.md)

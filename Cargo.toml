@@ -3,6 +3,9 @@ name = "helixtsv"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
+repository = "https://github.com/wang-q/helixtsv"
+documentation = "https://wang-q.github.io/helixtsv/"
+keywords = ["tsv", "simd", "parser", "streaming", "wasm"]
 description = "Streaming TSV reader with borrowed rows and SIMD delimiter scanning"
 
 [dependencies]
