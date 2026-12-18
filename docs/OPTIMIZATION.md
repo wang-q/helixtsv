@@ -66,3 +66,19 @@ SSE2、NEON 和 WASM SIMD128 都以 16 字节为一批。各平台生成掩码�
 ## AVX2 复核
 
 在 Ryzen 9 7945HX 上复测 10000 行 50 列原型，旧 AVX2 为 7.182 GiB/s。将目标特性移至整个解析循环后达到 11.201 GiB/s。旧版反汇编可见逐匹配调用，但 SSE2 对照也有波动，不能将全部收益归于内联。完整读取器 50 列收益约 7%，因此默认保留 SSE2，AVX2 由 feature 启用。详见[成对复测](BENCHMARKS.md#avx2-成对复测)。
+
+## 仅分行与原样复制
+
+对照本项目锁定的 simd-csv 0.11.1。src/line_reader.rs 的 read_line 在
+fill_buf 返回的字节上用 memchr 查 LF，跨块才保存未完成的行。其测试覆盖空输入、
+混合换行、连续空行和未终止的末行。scripts/methods-bench.sh 按读取方法比较耗时。
+examples/passthrough.rs 读出并重写记录，无法用来证明逐字节复制的性能或错误恢复语义。
+
+HelixTSV 的整行回调和单行表头可共享一次 LF 搜索。保留现有连续缓冲区，
+跨块只扫描新字节。验收时检查密集 0xFF 不建立字段索引，覆盖短读、CRLF、
+超限重试、回调失败后的消费位置，再用 strategies 对比窄表和宽表。
+原样复制不能删改行尾，仍按字节传输。Vec 直接追加与通用 Write 分开测量。
+
+同机分别构建 0a5c9f0 和新实现，执行 `cargo bench --locked --bench strategies -- line_0 --quick`。
+每组 2000 行，5 列耗时从 13.094 降至 12.617 微秒，100 列从 79.796 降至 47.118 微秒。
+这是探索性采样，窄表差异较小，不替换完整基准。

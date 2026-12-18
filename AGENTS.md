@@ -60,6 +60,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --locked --all-features --no-deps
 - 修改平台代码时运行 sh benches/wasm/run.sh 和相应架构测试。内存检查注明工具链和执行范围。随机测试方法见 docs/FUZZ.md，发现差异后提炼最小确定性回归样例。
 
 ## 基准与文档
+传输、扫描算法或公开接口改动前，先核对本地参考实现、测试和基准，记录适用边界与验收方法，再实施。
 
 - 使用 docs/BENCHMARKS.md 的命令复测。先校验输出，再比较同一输入、字段访问方式和编译参数。记录 CPU、工具链、样本数及计时范围。同一 CPU 上的对照分开运行。
 - 区分仅分行、字段定位、完整读取和宿主端到端开销。快速采样仅供探索。历史实验和取舍写入 docs/OPTIMIZATION.md，现行架构写入 docs/DESIGN.md。

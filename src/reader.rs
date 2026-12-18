@@ -92,7 +92,7 @@ impl<R: Read> TsvReader<R> {
     /// Note: This method copies the header data because the internal buffer
     /// will be reused for subsequent lines.
     pub fn read_header(&mut self) -> io::Result<Option<Vec<u8>>> {
-        Ok(self.next_row(0xff)?.map(|row| row.line.to_vec()))
+        Ok(self.next_line_bytes()?.map(<[u8]>::to_vec))
     }
 
     /// Reads header according to the specified mode.
@@ -663,9 +663,7 @@ impl<R: Read> TsvReader<R> {
     /// The closure receives a `&[u8]` slice representing the line (excluding the newline).
     /// This avoids allocating a `String` or `Vec<u8>` for each line.
     ///
-    /// This method internally uses `next_row` with a dummy delimiter (0xFF) for
-    /// single-pass scanning with SIMD acceleration (SSE2 on x86_64, NEON on aarch64).
-    /// Binary 0xFF bytes can create extra offsets but do not change the returned line.
+    /// Searches only for LF and never builds a field index.
     ///
     /// # Errors
     /// Propagates read errors and callback errors. The callback receives an already consumed line.
@@ -673,15 +671,49 @@ impl<R: Read> TsvReader<R> {
     where
         F: FnMut(&[u8]) -> io::Result<()>,
     {
-        // Use 0xFF as a dummy delimiter that won't appear in normal text.
-        // This allows us to reuse the SIMD infrastructure without finding any "fields",
-        // minimizing the ends array allocation.
-        const DUMMY_DELIM: u8 = 0xFF;
-
-        while let Some(row) = self.next_row(DUMMY_DELIM)? {
-            func(row.line)?;
+        while let Some(line) = self.next_line_bytes()? {
+            func(line)?;
         }
         Ok(())
+    }
+
+    #[inline]
+    fn next_line_bytes(&mut self) -> io::Result<Option<&[u8]>> {
+        let mut scanned = 0;
+        loop {
+            let start = self.pos;
+            let bytes = &self.buf[start..self.len];
+            let newline = memchr::memchr(b'\n', &bytes[scanned..]).map(|i| scanned + i);
+            if newline.is_some() || self.eof {
+                if bytes.is_empty() {
+                    return Ok(None);
+                }
+                let end = newline.unwrap_or(bytes.len());
+                let content = end - usize::from(end > 0 && bytes[end - 1] == b'\r');
+                Self::check_length(content, self.limit)?;
+                let used = end + usize::from(newline.is_some());
+                self.pos += used;
+                self.consumed += used as u64;
+                self.records += 1;
+                return Ok(Some(&self.buf[start..start + content]));
+            }
+
+            // Preserve the scanned prefix across compaction and short reads.
+            scanned = bytes.len();
+            Self::check_length(scanned, self.limit.saturating_add(1))?;
+            if start != 0 {
+                self.buf.copy_within(start..self.len, 0);
+                self.pos = 0;
+                self.len = scanned;
+            }
+            if self.len == self.buf.len() {
+                self.buf
+                    .resize((self.len * 2).min(self.limit.saturating_add(2)), 0);
+            }
+            let n = self.reader.read(&mut self.buf[self.len..])?;
+            self.len += n;
+            self.eof = n == 0;
+        }
     }
 
     /// Iterate over rows (parsed records) using a closure.
@@ -703,6 +735,18 @@ impl<R: Read> TsvReader<R> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn binary_lines_skip_field_index() {
+        let data = vec![0xff; 65537];
+        let mut r = super::TsvReader::with_capacity(data.as_slice(), 1);
+        r.for_each_line(|line| {
+            assert_eq!(line, data);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(r.position(), (65537, 1));
+        assert!(r.seps.is_none());
+    }
     use super::*;
     use std::io::Cursor;
 
