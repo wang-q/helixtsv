@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0 (unreleased)
+- Track consumed bytes and parsed records, expose field ranges and support optional line length limits.
 - Iterate over borrowed rows and reuse owned records with copy_from_row. Preserve scan progress across short reads.
 - Count duplicate and unnamed columns in Header::column_count.
 

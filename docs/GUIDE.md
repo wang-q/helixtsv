@@ -53,3 +53,11 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 重复列名和空名称都占用实际列。column_count 返回列数，column_number 对重名列返回最后一次出现的位置。
 
 重复保存记录时，可先创建 TsvRecord::new()，每次调用 saved.copy_from_row(&row) 复用已分配的字节和偏移缓冲区。
+
+## 位置与行长
+
+在取下一行之前保存 `let (offset, records) = reader.position();`。offset 是已经消费的原始字节数，包含换行符，不含预读数据。records 是已解析的记录数，包含表头与跳过的空行。下一条记录序号为 records + 1。成功调用 copy_remainder_to 只增加字节数，原样复制不拆行。复制发生 I/O 错误后不能用位置恢复部分写入。
+
+`row.field_range(2)` 返回第二列在行内的零基字节范围，右端不含分隔符。加上 offset 即为输入流中的位置。空列范围起止相同，缺列返回 None。多字节字符的字节偏移与显示列号可能不同。
+
+默认不限制行长。`reader.set_max_line_len(Some(4096))` 将每行内容限制为 4096 字节，含分隔符，不含 LF 或 CRLF。零上限只接受空行。超限返回 InvalidData，游标停留在该行开头。可调整限制或用 None 取消限制后重读。限制不缩小已有缓冲区，也不约束原样复制。

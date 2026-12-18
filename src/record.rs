@@ -36,6 +36,12 @@ impl<'a, 'b> TsvRow<'a, 'b> {
     pub fn field_count(&self) -> usize {
         self.ends.len()
     }
+    /// Return the byte range within this line for a one-based field number.
+    pub fn field_range(&self, column: usize) -> Option<std::ops::Range<usize>> {
+        let i = column.checked_sub(1)?;
+        let end = *self.ends.get(i)?;
+        Some(if i == 0 { 0 } else { self.ends[i - 1] + 1 }..end)
+    }
     /// Borrow the row without its line terminator.
     pub fn as_line(&self) -> &[u8] {
         self.line

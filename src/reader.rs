@@ -22,6 +22,9 @@ use crate::simd::neon::NeonSearcher;
 /// A reader that efficiently scans for TSV records (lines) in a byte stream.
 pub struct TsvReader<R> {
     reader: R,
+    consumed: u64,
+    records: u64,
+    limit: usize,
     /// Internal buffer for reading data.
     buf: Vec<u8>,
     /// The number of valid bytes in `buf`.
@@ -47,6 +50,9 @@ impl<R: Read> TsvReader<R> {
     pub fn with_capacity(reader: R, capacity: usize) -> Self {
         Self {
             reader,
+            consumed: 0,
+            records: 0,
+            limit: usize::MAX,
             buf: vec![0; capacity.max(1)],
             len: 0,
             pos: 0,
@@ -55,6 +61,25 @@ impl<R: Read> TsvReader<R> {
         }
     }
 
+    /// Bytes consumed and records parsed so far, including headers.
+    /// Copying raw bytes advances only the byte counter.
+    pub fn position(&self) -> (u64, u64) {
+        (self.consumed, self.records)
+    }
+    /// Limit line content in bytes, excluding LF or CRLF. None removes the limit.
+    pub fn set_max_line_len(&mut self, limit: Option<usize>) {
+        self.limit = limit.unwrap_or(usize::MAX);
+    }
+    #[inline]
+    fn check_length(n: usize, max: usize) -> io::Result<()> {
+        if n > max {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "TSV line exceeds configured byte limit",
+            ));
+        }
+        Ok(())
+    }
     /// Reads the first line as a header and returns it as a `Vec<u8>`.
     ///
     /// This advances the reader position. It should be called before `for_each_line`
@@ -117,10 +142,14 @@ impl<R: Read> TsvReader<R> {
                     if skip_blank {
                         let rest = &self.buf[self.pos..self.len];
                         if rest.starts_with(b"\r\n") {
+                            self.consumed += 2;
+                            self.records += 1;
                             self.pos += 2;
                             continue;
                         }
                         if rest.starts_with(b"\n") {
+                            self.consumed += 1;
+                            self.records += 1;
                             self.pos += 1;
                             continue;
                         }
@@ -157,6 +186,7 @@ impl<R: Read> TsvReader<R> {
         if self.pos < self.len {
             let buffered_data = &self.buf[self.pos..self.len];
             writer.write_all(buffered_data)?;
+            self.consumed += buffered_data.len() as u64;
             total_copied += buffered_data.len() as u64;
             self.pos = self.len; // Mark buffer as consumed
         }
@@ -164,6 +194,7 @@ impl<R: Read> TsvReader<R> {
         // 2. Copy the rest from the underlying reader
         // Note: io::copy handles reading until EOF
         let copied = io::copy(&mut self.reader, writer)?;
+        self.consumed += copied;
         total_copied += copied;
         self.eof = true;
 
@@ -228,6 +259,7 @@ impl<R: Read> TsvReader<R> {
 
                     if byte == delimiter {
                         // Found delimiter - record field end position
+                        Self::check_length(abs_pos - line_start, self.limit)?;
                         seps.push(abs_pos - line_start);
                         field_start = abs_pos + 1;
                     } else {
@@ -245,7 +277,10 @@ impl<R: Read> TsvReader<R> {
                         };
 
                         // Add final field end position
+                        Self::check_length(content_end, self.limit)?;
                         seps.push(content_end);
+                        self.consumed += (abs_pos + 1 - self.pos) as u64;
+                        self.records += 1;
                         self.pos = abs_pos + 1;
 
                         // SAFETY: We return a TsvRow that references self.buf and self.seps.
@@ -275,7 +310,10 @@ impl<R: Read> TsvReader<R> {
                                 line_end.saturating_sub(line_start)
                             };
 
+                            Self::check_length(content_end, self.limit)?;
                             seps.push(content_end);
+                            self.consumed += (self.len - self.pos) as u64;
+                            self.records += 1;
                             self.pos = self.len;
 
                             let row = TsvRow {
@@ -295,8 +333,10 @@ impl<R: Read> TsvReader<R> {
                     }
                     field_start = self.len;
                     // Grow buffer if needed for large records
+                    Self::check_length(self.len, self.limit.saturating_add(1))?;
                     if self.len == self.buf.len() {
-                        self.buf.resize(self.buf.len() * 2, 0);
+                        self.buf
+                            .resize((self.buf.len() * 2).min(self.limit.saturating_add(2)), 0);
                     }
 
                     // Read more data
@@ -353,6 +393,7 @@ impl<R: Read> TsvReader<R> {
 
                 if byte == delimiter {
                     // Field delimiter
+                    Self::check_length(abs_pos - line_start, self.limit)?;
                     seps.push(abs_pos - line_start);
                 } else if byte == b'\n' {
                     // Found newline - complete the row
@@ -373,7 +414,10 @@ impl<R: Read> TsvReader<R> {
                     line_end -= 1;
                 }
 
+                Self::check_length(line_end - line_start, self.limit)?;
                 seps.push(line_end - line_start);
+                self.consumed += (newline_pos + 1 - self.pos) as u64;
+                self.records += 1;
                 self.pos = newline_pos + 1;
 
                 return Ok(Some(TsvRow {
@@ -392,7 +436,10 @@ impl<R: Read> TsvReader<R> {
                     if line_end > line_start && line_end > 0 && self.buf[line_end - 1] == b'\r' {
                         line_end -= 1;
                     }
+                    Self::check_length(line_end - line_start, self.limit)?;
                     seps.push(line_end - line_start);
+                    self.consumed += (self.len - self.pos) as u64;
+                    self.records += 1;
                     self.pos = self.len;
 
                     return Ok(Some(TsvRow {
@@ -412,8 +459,10 @@ impl<R: Read> TsvReader<R> {
             }
             scanned = self.len;
             // Grow buffer if needed
+            Self::check_length(self.len, self.limit.saturating_add(1))?;
             if self.len == self.buf.len() {
-                self.buf.resize(self.buf.len() * 2, 0);
+                self.buf
+                    .resize((self.buf.len() * 2).min(self.limit.saturating_add(2)), 0);
             }
 
             // Read more data
@@ -485,6 +534,7 @@ impl<R: Read> TsvReader<R> {
                         content_end -= 1;
                     }
 
+                    Self::check_length(content_end - self.pos, self.limit)?;
                     let record = &self.buf[self.pos..content_end];
                     // Call the function
                     // If function returns Interrupted, we stop but don't propagate error (if caller handles it)
@@ -492,6 +542,8 @@ impl<R: Read> TsvReader<R> {
                         Ok(_) => {}
                         Err(e) if e.kind() == io::ErrorKind::Interrupted => {
                             // Advance position past the newline so next call starts correctly
+                            self.consumed += (record_end + 1 - self.pos) as u64;
+                            self.records += 1;
                             self.pos = record_end + 1;
                             return Err(e);
                         }
@@ -499,6 +551,8 @@ impl<R: Read> TsvReader<R> {
                     }
 
                     // Advance position past the newline
+                    self.consumed += (record_end + 1 - self.pos) as u64;
+                    self.records += 1;
                     self.pos = record_end + 1;
                 }
                 None => {
@@ -519,8 +573,10 @@ impl<R: Read> TsvReader<R> {
 
                     // Check if we need to grow the buffer
                     // If buffer is full (len == capacity) and pos is 0, it means we have a record larger than buffer.
+                    Self::check_length(self.len, self.limit.saturating_add(1))?;
                     if self.len == self.buf.len() {
-                        self.buf.resize(self.buf.len() * 2, 0);
+                        self.buf
+                            .resize((self.buf.len() * 2).min(self.limit.saturating_add(2)), 0);
                     }
 
                     // Read more data into the free space
@@ -534,7 +590,10 @@ impl<R: Read> TsvReader<R> {
                                 content_end -= 1;
                             }
                             let record = &self.buf[0..content_end];
+                            Self::check_length(content_end, self.limit)?;
                             func(record)?;
+                            self.records += 1;
+                            self.consumed += self.len as u64;
                             self.len = 0;
                         }
                         self.eof = true;

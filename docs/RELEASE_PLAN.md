@@ -38,3 +38,5 @@
 | P6 发布复核 | 原生及 WASM 基准、图表、打包和外部消费者 | 复测同名场景，记录性能差异。通过格式、Clippy、文档、测试和注册表预演 |
 
 参考 rust-csv 的字节记录、simd-csv 的跨块测试、Go encoding/csv 的输入偏移、Arrow 的列选择和 DuckDB 的行长限制。保留 TSV 字节语义。AVX2、并行读取和紧凑偏移暂列实验候选。
+
+P2 和 P3 已实现。tests/position.rs 检查两个后端、跨块 CRLF、超限重试、表头、末行、原样复制和旧分行接口。
