@@ -94,6 +94,33 @@ printf 'gene\tdepth\nABC\t12\nXYZ\t\n' | cargo run --quiet --example integrity
 A trailing tab counts as an empty field. A missing tab causes a nonzero
 exit with the first mismatched row (one-based) and byte offset (zero-based).
 
+### Try the streaming examples
+
+Run these commands from the repository root. All five programs read stdin.
+
+| Example | Behavior |
+| --- | --- |
+| `count` | Count all lines, including blank lines and the header, without indexing TSV columns |
+| `integrity` | Check each row against the header width |
+| `select COLUMN ...` | Emit named columns in argument order, allowing repeats |
+| `filter COLUMN VALUE` | Keep the header and rows with an exact byte match |
+| `passthrough` | Drop the first line and copy all remaining bytes unchanged |
+
+```sh
+printf 'gene\tstatus\tdepth\nABC\tpass\t12\nXYZ\tfail\t5\n' |
+  cargo run --quiet --example filter -- status pass |
+  cargo run --quiet --example select -- depth gene
+```
+
+```text
+depth	gene
+12	ABC
+```
+
+Both column examples expect a UTF-8 header, reject missing requested fields
+and write LF line endings. An empty field is valid. Use `passthrough` to
+retain the original line endings and any unterminated final row.
+
 ## Choosing a read path
 
 | Task | Start with | Work performed |

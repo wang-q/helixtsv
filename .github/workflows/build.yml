@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --locked
-      - run: cargo test --locked --example integrity
+      - run: cargo test --locked --examples
   verify:
     runs-on: ubuntu-latest
     steps:
