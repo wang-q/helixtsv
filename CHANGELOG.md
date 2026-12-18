@@ -2,6 +2,7 @@
 
 ## Unreleased - ReleaseDate
 
+- Add split_chunks and TsvReader::read_chunk for record-aligned input.
 - Add TsvReader::append_remainder_to for direct, resumable vector output.
 - Scan whole lines and headers without building a field index for binary data.
 - Resume raw copies after partial writes without dropping or duplicating bytes.

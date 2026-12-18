@@ -679,6 +679,33 @@ impl<R: Read> TsvReader<R> {
 
     #[inline]
     fn next_line_bytes(&mut self) -> io::Result<Option<&[u8]>> {
+        self.line_bytes(false)
+    }
+
+    /// Clear and refill a reusable buffer with complete records, retaining line endings.
+    /// Returns bytes delivered, stopping at or above the target or at EOF (zero if empty).
+    /// The line limit applies independently. Position includes every delivered record.
+    ///
+    /// # Errors
+    /// A zero target leaves the buffer unchanged and returns InvalidInput.
+    /// On other errors, consume the complete prefix in the buffer before retrying.
+    /// The failed record remains unread.
+    pub fn read_chunk(&mut self, out: &mut Vec<u8>, target: usize) -> io::Result<usize> {
+        if target == 0 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        out.clear();
+        while out.len() < target {
+            let Some(bytes) = self.line_bytes(true)? else {
+                break;
+            };
+            out.extend_from_slice(bytes);
+        }
+        Ok(out.len())
+    }
+
+    #[inline]
+    fn line_bytes(&mut self, raw: bool) -> io::Result<Option<&[u8]>> {
         let mut scanned = 0;
         loop {
             let start = self.pos;
@@ -695,7 +722,8 @@ impl<R: Read> TsvReader<R> {
                 self.pos += used;
                 self.consumed += used as u64;
                 self.records += 1;
-                return Ok(Some(&self.buf[start..start + content]));
+                let count = if raw { used } else { content };
+                return Ok(Some(&self.buf[start..start + count]));
             }
 
             // Preserve the scanned prefix across compaction and short reads.

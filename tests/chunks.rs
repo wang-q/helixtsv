@@ -1,0 +1,103 @@
+use helixtsv::{split_chunks, TsvReader};
+use std::io::{self, ErrorKind, Read};
+
+#[test]
+fn partitions_preserve_bytes() {
+    for data in [
+        b"".as_slice(),
+        b"\n\n\r\n\xff\tx\nend",
+        b"abcdef",
+        b"x\ny\n",
+    ] {
+        for n in [0, 1, 2, 3, 100, usize::MAX] {
+            let parts = split_chunks(data, n);
+            assert!(parts.len() <= n.max(1));
+            assert_eq!(parts.concat(), data);
+            let mut offset = 0;
+            for p in parts {
+                assert!(!p.is_empty());
+                assert_eq!(p.as_ptr(), data[offset..].as_ptr());
+                offset += p.len();
+                assert!(offset == data.len() || p.ends_with(b"\n"));
+            }
+        }
+    }
+    assert_eq!(split_chunks(b"a\nb\n", 2).len(), 2);
+}
+#[test]
+fn stream_boundaries() {
+    for cap in 1..8 {
+        let mut r = TsvReader::with_capacity(&b"h\n\r\nx\t\xff\nlast"[..], cap);
+        r.read_header().unwrap();
+        let mut out = vec![42];
+        assert_eq!(
+            r.read_chunk(&mut out, 0).unwrap_err().kind(),
+            ErrorKind::InvalidInput
+        );
+        assert_eq!(out, [42]);
+        assert_eq!(r.read_chunk(&mut out, 3).unwrap(), 6);
+        assert_eq!(out, b"\r\nx\t\xff\n");
+        assert_eq!(r.position(), (8, 3));
+        assert_eq!(r.read_chunk(&mut out, 10).unwrap(), 4);
+        assert_eq!(out, b"last");
+        assert_eq!(r.position(), (12, 4));
+        assert_eq!(r.read_chunk(&mut out, 1).unwrap(), 0);
+        assert!(out.is_empty());
+    }
+}
+#[test]
+fn limit_retry() {
+    let mut r = TsvReader::with_capacity(&b"a\nlong\r\n"[..], 1);
+    let mut buf = vec![];
+    r.set_max_line_len(Some(1));
+    assert_eq!(
+        r.read_chunk(&mut buf, 10).unwrap_err().kind(),
+        ErrorKind::InvalidData
+    );
+    assert_eq!(buf, b"a\n");
+    assert_eq!(r.position(), (2, 1));
+    r.set_max_line_len(None);
+    r.read_chunk(&mut buf, 10).unwrap();
+    assert_eq!(buf, b"long\r\n");
+}
+#[test]
+fn transient_failure() {
+    struct Source(u8);
+    impl Read for Source {
+        fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+            self.0 += 1;
+            let data: &[u8] = match self.0 {
+                1 => b"a\nb",
+                2 => return Err(ErrorKind::WouldBlock.into()),
+                3 => b"c\n",
+                _ => b"",
+            };
+            b[..data.len()].copy_from_slice(data);
+            Ok(data.len())
+        }
+    }
+    let mut r = TsvReader::new(Source(0));
+    let mut buf = vec![];
+    assert_eq!(
+        r.read_chunk(&mut buf, 9).unwrap_err().kind(),
+        ErrorKind::WouldBlock
+    );
+    assert_eq!(buf, b"a\n");
+    assert_eq!(r.position(), (2, 1));
+    r.read_chunk(&mut buf, 9).unwrap();
+    assert_eq!(buf, b"bc\n");
+}
+
+#[test]
+fn long_record_is_never_split() {
+    let mut bytes = vec![255; 200000];
+    bytes.extend_from_slice(b"\r\ntail");
+    let parts = split_chunks(&bytes, 128);
+    assert_eq!(parts.len(), 2);
+    let mut reader = TsvReader::with_capacity(bytes.as_slice(), 3);
+    let mut buf = Vec::new();
+    assert_eq!(reader.read_chunk(&mut buf, 64).unwrap(), 200002);
+    assert_eq!(buf, parts[0]);
+    assert_eq!(reader.next_row(9).unwrap().unwrap().as_line(), b"tail");
+    assert_eq!(reader.position(), (200006, 2));
+}

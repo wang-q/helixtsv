@@ -251,31 +251,6 @@ fn mapped(data: &[u8]) {
     });
 }
 
-fn partition(data: &[u8], n: usize) -> Vec<&[u8]> {
-    assert!(n > 0);
-    let mut result = Vec::new();
-    let mut start = 0;
-    for i in 1..n {
-        let at = data.len() / n * i;
-        if at <= start {
-            continue;
-        }
-        let end = if data[at - 1] == 10 {
-            at
-        } else if let Some(k) = memchr::memchr(10, &data[at..]) {
-            at + k + 1
-        } else {
-            break;
-        };
-        result.push(&data[start..end]);
-        start = end;
-    }
-    if start < data.len() {
-        result.push(&data[start..]);
-    }
-    result
-}
-
 fn prices(data: &[u8], threshold: u64) -> (u64, Vec<u8>) {
     let mut sum = 0;
     let mut out = Vec::new();
@@ -303,7 +278,7 @@ fn host(data: &[u8]) {
         data,
     ] {
         for n in [1, 2, 4, 16] {
-            let parts = partition(sample, n);
+            let parts = helixtsv::split_chunks(sample, n);
             assert!(parts.len() <= n && parts.iter().all(|p| !p.is_empty()));
             assert!(parts.iter().rev().skip(1).all(|p| p.ends_with(b"\n")));
             assert_eq!(parts.concat(), sample);
@@ -330,7 +305,7 @@ fn host(data: &[u8]) {
                         return prices(&bytes, threshold);
                     }
                     std::thread::scope(|s| {
-                        let jobs: Vec<_> = partition(&bytes, n)
+                        let jobs: Vec<_> = helixtsv::split_chunks(&bytes, n)
                             .into_iter()
                             .map(|part| s.spawn(move || prices(part, threshold)))
                             .collect();

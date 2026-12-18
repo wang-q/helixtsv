@@ -201,3 +201,27 @@ cargo bench --bench strategies
 ## License
 
 [MIT](https://github.com/wang-q/helixtsv/blob/main/LICENSE)
+
+## Record-aligned chunks
+
+Use `split_chunks(bytes, n)` for up to n borrowed slices (zero requests one).
+For streams, reuse a vector. The byte target is soft because records stay intact.
+Both APIs retain original line endings. Handle the header once before dispatch.
+The host owns scheduling and output order. Run `cargo run --example parallel -- file.tsv`
+to count records in memory with scoped threads.
+
+```rust
+use helixtsv::{split_chunks, TsvReader};
+let bytes = b"a\r\nb\nlast";
+assert_eq!(split_chunks(bytes, 2).concat(), bytes);
+let mut reader = TsvReader::new(&bytes[..]);
+let mut buf = Vec::new();
+assert_eq!(reader.read_chunk(&mut buf, 2)?, 3);
+assert_eq!(buf, b"a\r\n");
+assert_eq!(reader.position(), (3, 1));
+# Ok::<(), std::io::Error>(())
+```
+
+On a read or line-limit error, process the completed prefix in the vector
+before retrying. The next valid call clears it. Set a line limit to bound
+individual records.
