@@ -214,14 +214,13 @@ impl HeaderHandler {
         self.captured_header.as_deref()
     }
 
-    /// Processes the first line of a file, capturing header if needed.
+    /// Classifies a candidate header line. Empty lines are data and do not
+    /// decrement the remaining count in LinesN mode.
+    /// Use TsvReader::read_header_mode to count physical lines instead.
     ///
     /// Returns `Ok(true)` if the line was consumed as header,
     /// `Ok(false)` if the line should be processed as data.
     pub fn process_first_line(&mut self, line: &[u8]) -> anyhow::Result<bool> {
-        // Empty lines are treated as data (not header)
-        // Note: This differs from detect_header() which treats empty lines as valid header
-        // This is intentional for streaming mode where we don't know if there are more lines
         if line.is_empty() {
             return Ok(false);
         }

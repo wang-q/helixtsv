@@ -162,26 +162,17 @@ impl<'a> NeonIter<'a> {
     }
 }
 
-/// NEON movemask equivalent - converts vector comparison results to a bit mask.
-///
-/// NEON doesn't have a direct _mm_movemask_epi8 equivalent, so we use a workaround
-/// that extracts the most significant bit of each byte.
+/// Pack comparison lanes (0x00 or 0xff) into one bit per byte.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 unsafe fn neon_movemask(v: uint8x16_t) -> u32 {
-    // Create a mask with the most significant bit of each byte
-    // We use a lookup table approach or shift-and-mask
-
-    // Alternative approach: use pairwise operations
-    // Shift right by 7 to get the MSB in position 0, then extract
     let shifted = vreinterpretq_u32_u8(v);
 
-    // Extract each lane and build the mask
-    // This is less efficient than x86 movemask but works on NEON
+    // SAFETY: Both representations contain four initialized 32-bit lanes.
     let lanes: [u32; 4] = core::mem::transmute(shifted);
     let mut mask: u32 = 0;
 
-    // Check each byte's MSB
+    // Each nonzero comparison byte marks a match.
     for i in 0..16 {
         let lane_idx = i / 4;
         let byte_idx = i % 4;

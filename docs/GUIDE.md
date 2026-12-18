@@ -32,6 +32,8 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 
 例如输入依次为 `#run 7`、`gene\tdepth`、`ABC\t12`。选 HashLines 时，下一条记录为 gene 和 depth。选 HashLines1 时，下一条记录为 ABC 和 12。没有注释、首行非空时，HashLines1 直接把首行当作列名。LinesN(0) 返回 None 并保留全部输入，短文件可能只返回部分表头。
 
+使用逐行接口 `HeaderHandler::process_first_line` 时，空行作为数据返回，不占用 LinesN 的名额。例如输入为空行、A、B，LinesN(2) 会收集 A 和 B。若要取前两条物理行（空行和 A），用 `TsvReader::read_header_mode`。
+
 多文件处理时，每个流各建一个读取器。需要按名称组合数据时，先核对列名、重复列和顺序，再决定是否重排或拒绝输入。是否输出注释、是否只写一次列名由调用方决定。
 
 ## 按处理方式选择接口
