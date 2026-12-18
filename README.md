@@ -12,7 +12,7 @@ offsets across rows.
 **Format boundary.** A tab always separates fields, even inside quotes.
 Use a CSV parser if your input needs escaping or quoted multiline fields.
 
-For in-memory output, use `reader.append_remainder_to(&mut bytes)?` to append directly to a `Vec<u8>`. Use `copy_remainder_to` for streaming output.
+For streaming output, use `copy_remainder_to`. Version 0.2.1 adds `append_remainder_to` for direct output to a byte vector.
 
 ## Getting started
 
