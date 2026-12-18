@@ -22,3 +22,13 @@ jobs:
           path: |
             target/criterion/*.txt
             target/criterion/**/new/*.json
+  neon:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          test "$(uname -m)" = arm64
+          rustc -Vv
+          rustc -O tools/neon.rs -o neon
+          ./neon
+          cargo test --locked --lib simd::neon

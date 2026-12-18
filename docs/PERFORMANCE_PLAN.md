@@ -67,3 +67,49 @@ P0.3 与 P1.1 单独模拟偏移表，每十条出现一次 1048577 个偏移的
 P1.3 的 WASM 自动路径复测，5、50 列基础版为 1.554、1.834 GiB/s，
 SIMD128 为 2.110、3.194 GiB/s。尚未比较多向量实现。
 P0.2 已有四位置展开负结果，分离掩码及查表仍未验证。P1.2 本机无 ARM64 实测结果。
+
+## 第二轮验收范围
+
+同一份扫描程序分别编译为 SSE2 和 WASM SIMD128，验证每个位置、非对齐起点与尾部。
+NEON 用独立程序验证 65536 种掩码。按列投影增加 GFF 与不同过滤比例。
+对偏移表记录分配、重分配与索引访问，并用相同 Rust 读取器比较映射与缓冲输入。
+实验程序只用于本地基准，不改变库的默认行为。
+
+### 第二轮结果
+
+Linux x86_64，Ryzen 9 7945HX，rustc 1.100.1，Node 24.22.2。
+数据和机器相关，保留生产实现。下列文件保存每组中位数或计数，未保存每次单独计时。
+
+| 项目 | 实测与取舍 |
+| --- | --- |
+| P0.1、P1.4 | [取列与过滤](results/workloads.txt)。大豆叶绿体 GFF 取 2、5 列完整索引 300 µs，前缀 329 µs，延迟 322 µs。逆序重复访问仍以完整索引领先。保留宿主选择 |
+| P0.2 | [SSE2](results/sse.txt)。分别取掩码再合并、四向量、按字节查表均未在三种密度稳定领先 |
+| P0.3 | [Heaptrack](results/alloc.txt)。整进程分配记录从复用的 36 增至收缩的 145，含启动开销。两组均有两笔退出时未释放记录，未归因到读取器 |
+| P1.1 | 逐行按序号保留 1%、50%、100%，分别建偏移表并读取末列长度。全部保留时 usize 270 µs，u32 255 µs，128 字节阈值混合路径 268 µs。用低阈值强制走宽偏移路径，未分配超过 4 GiB 的实体行。原型在 for_each_line 回调内建表，未替换生产 next_row |
+| P1.2 | 65536 种比较结果均通过标量加权验证。交叉编译见两条 addv.8b。ARM64 实际执行待 macOS 作业，不能引用 x86 时间作为 NEON 性能 |
+| P1.3 | [Node WASI](results/wasm.txt)。四向量在三种间距均领先，间距 5 时 357 降至 222 µs。只计位置扫描，未证明完整读取器同比提速 |
+| P2.1 | 同一 Rust 分行及末列计算，内存 18.05、文件 18.27、只读映射 19.45 ms。映射包含建立与释放，仍复制到读取缓冲区。无引入映射依赖的依据 |
+| P2.2 | 复测 1、2、4 线程为 7.67、4.34、2.51 ms。只计内存分行和有序行长合并，不含文件读取及宿主计算 |
+
+GFF 输入取自 pgr，SHA256 为 d3b6174ce379881084b472464b26e997de3e95ca4d9d13f21009e66770170104。
+只取 FASTA 前的九列非注释记录，重复十六次。文件对照使用 diamonds 重复八次。
+掩码结果三列依次为实现、制表符间距、纳秒。每 101 字节插入 LF，输入 1048579 字节，
+预热五轮，十五轮取中位数。逐字节参考验证非对齐输入和 0 至 129 字节尾部。
+编译器可能合并等价表达式，split 仅表示源码写法。
+
+```sh
+GFF_DATA=../pgr/tests/gff/NC_007942.gff TSV_DATA=../tva/docs/data/diamonds.tsv cargo bench --locked --bench workloads
+rustc --edition 2021 -O tools/masks.rs -o target/masks
+target/masks
+rustc --edition 2021 -O -Ctarget-feature=+simd128 --target wasm32-wasip1 tools/masks.rs -o target/masks.wasm
+node tools/masks.mjs
+rustc -O tools/neon.rs -o target/neon
+target/neon
+rustc -O --target aarch64-apple-darwin --emit asm tools/neon.rs -o target/neon.s
+rustc -O tools/offsets.rs -o target/offsets
+for a in native 32; do
+    for b in keep shrink; do
+        heaptrack -o target/heap-$a-$b target/offsets "$a" "$b"
+    done
+done
+```

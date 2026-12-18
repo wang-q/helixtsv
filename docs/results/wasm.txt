@@ -1,0 +1,12 @@
+single 1 1463230
+single 5 356903
+single 65 122327
+split 1 1349950
+split 5 304932
+split 65 81238
+four 1 1012214
+four 5 221790
+four 65 52342
+lookup 1 1294642
+lookup 5 429243
+lookup 65 116626

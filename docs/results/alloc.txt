@@ -1,0 +1,20 @@
+native keep
+growths=20 peak=16777216 retained=16777216
+	allocations:          	36
+	leaked allocations:   	2
+	temporary allocations:	21
+native shrink
+growths=119 peak=16777216 retained=8192
+	allocations:          	145
+	leaked allocations:   	2
+	temporary allocations:	130
+32 keep
+growths=20 peak=8388608 retained=8388608
+	allocations:          	36
+	leaked allocations:   	2
+	temporary allocations:	21
+32 shrink
+growths=119 peak=8388608 retained=4096
+	allocations:          	145
+	leaked allocations:   	2
+	temporary allocations:	130

@@ -100,6 +100,9 @@ fn chunks(data: &[u8], count: usize) -> Vec<usize> {
 }
 
 fn main() {
+    if let Some(path) = std::env::var_os("GFF_DATA") {
+        biology(path);
+    }
     projections("edge", b"\t\t\tx\t\r\n\nlast", 5);
     for (width, len) in [(5, 4), (100, 4), (100, 64), (1000, 4)] {
         let row = vec!["x".repeat(len); width].join("\t") + "\n";
@@ -113,6 +116,8 @@ fn main() {
         let data = std::fs::read(path).unwrap();
         projections("real", &data, 10);
         let data = data.repeat(8);
+        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+        mapped(&data);
         let reference = chunks(&data, 1);
         for count in [1, 2, 4] {
             measure(&format!("threads {count}"), &reference, || {
@@ -126,4 +131,118 @@ fn main() {
             [0, 3, 30, 1]
         );
     }
+}
+
+fn filtered<R: std::io::Read>(input: R, rate: usize, narrow: bool, limit: usize) -> Vec<usize> {
+    let mut small = Vec::new();
+    let mut wide = Vec::new();
+    let mut result = Vec::new();
+    let mut row = 0;
+    TsvReader::new(input)
+        .for_each_line(|line| {
+            row += 1;
+            if row % 100 >= rate {
+                return Ok(());
+            }
+            let iter = memchr::memchr_iter(9, line).chain([line.len()]);
+            let last = if narrow && line.len() <= limit && u32::try_from(line.len()).is_ok() {
+                small.clear();
+                small.extend(iter.map(|i| i as u32));
+                small.iter().rev().nth(1).map(|i| *i as usize)
+            } else {
+                wide.clear();
+                wide.extend(iter);
+                wide.iter().rev().nth(1).copied()
+            };
+            result.push(line.len() - last.map_or(0, |i| i + 1));
+            Ok(())
+        })
+        .unwrap();
+    result
+}
+
+fn biology(path: std::ffi::OsString) {
+    let bytes = std::fs::read(path).unwrap();
+    let mut data = Vec::new();
+    for l in bytes
+        .split(|&b| b == 10)
+        .take_while(|l| !l.starts_with(b"##FASTA"))
+    {
+        if !l.starts_with(b"#") && l.iter().filter(|&&b| b == 9).count() == 8 {
+            data.extend_from_slice(l);
+            data.push(10);
+        }
+    }
+    assert!(!data.is_empty());
+    let data = data.repeat(16);
+    projections("gff", &data, 9);
+    for rate in [1, 50, 100] {
+        let expected: Vec<_> = data
+            .split_inclusive(|&b| b == 10)
+            .enumerate()
+            .filter(|(i, _)| (i + 1) % 100 < rate)
+            .map(|(_, l)| l[..l.len() - 1].rsplit(|&b| b == 9).next().unwrap().len())
+            .collect();
+        for (name, narrow, limit) in [
+            ("native", false, 0),
+            ("u32", true, usize::MAX),
+            ("fallback", true, 128),
+        ] {
+            measure(&format!("filter {rate} {name}"), &expected, || {
+                filtered(data.as_slice(), rate, narrow, limit)
+            });
+        }
+    }
+}
+
+// Linux-only microbenchmark on a private anonymous copy of the input.
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+fn mapped(data: &[u8]) {
+    use std::{
+        ffi::c_void,
+        io::{Seek, Write},
+        os::fd::AsRawFd,
+    };
+    unsafe extern "C" {
+        fn mmap(
+            addr: *mut c_void,
+            len: usize,
+            prot: i32,
+            flags: i32,
+            fd: i32,
+            offset: i64,
+        ) -> *mut c_void;
+        fn munmap(addr: *mut c_void, len: usize) -> i32;
+    }
+    let path = std::env::temp_dir().join(format!("helixtsv-{}", std::process::id()));
+    let mut file = std::fs::File::options()
+        .create_new(true)
+        .read(true)
+        .write(true)
+        .open(&path)
+        .unwrap();
+    std::fs::remove_file(path).unwrap();
+    file.write_all(data).unwrap();
+    let expected = filtered(data, 100, false, 0);
+    measure("memory TSV", &expected, || filtered(data, 100, false, 0));
+    measure("file TSV", &expected, || {
+        file.rewind().unwrap();
+        filtered(&file, 100, false, 0)
+    });
+    measure("mapping TSV", &expected, || {
+        // SAFETY: Private read-only mapping covers the unlinked file, which remains
+        // unchanged until the borrowed slice is consumed and the mapping released.
+        unsafe {
+            let ptr = mmap(std::ptr::null_mut(), data.len(), 1, 2, file.as_raw_fd(), 0);
+            assert_ne!(ptr as isize, -1);
+            let result = filtered(
+                std::slice::from_raw_parts(ptr.cast(), data.len()),
+                100,
+                false,
+                0,
+            );
+            assert_eq!(munmap(ptr, data.len()), 0);
+            result
+        }
+    });
 }

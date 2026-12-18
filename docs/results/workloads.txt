@@ -1,0 +1,71 @@
+gff [2, 5] full 300.212µs
+gff [2, 5] prefix 328.999µs
+gff [2, 5] lazy 321.674µs
+gff [2, 5] repeat 348.556µs
+gff [9, 2, 9] full 743.182µs
+gff [9, 2, 9] prefix 867.343µs
+gff [9, 2, 9] lazy 863.024µs
+gff [9, 2, 9] repeat 1.274924ms
+filter 1 native 67.431µs
+filter 1 u32 66.349µs
+filter 1 fallback 66.759µs
+filter 50 native 168.026µs
+filter 50 u32 161.262µs
+filter 50 fallback 167.044µs
+filter 100 native 269.533µs
+filter 100 u32 255.416µs
+filter 100 fallback 268.331µs
+edge [2, 5] full 842ns
+edge [2, 5] prefix 862ns
+edge [2, 5] lazy 862ns
+edge [2, 5] repeat 752ns
+edge [5, 2, 5] full 921ns
+edge [5, 2, 5] prefix 932ns
+edge [5, 2, 5] lazy 902ns
+edge [5, 2, 5] repeat 781ns
+5x4 [2, 5] full 44.125µs
+5x4 [2, 5] prefix 57.181µs
+5x4 [2, 5] lazy 59.706µs
+5x4 [2, 5] repeat 54.817µs
+5x4 [5, 2, 5] full 60.727µs
+5x4 [5, 2, 5] prefix 70.947µs
+5x4 [5, 2, 5] lazy 70.747µs
+5x4 [5, 2, 5] repeat 74.334µs
+100x4 [2, 5] full 182.294µs
+100x4 [2, 5] prefix 64.855µs
+100x4 [2, 5] lazy 65.637µs
+100x4 [2, 5] repeat 62.582µs
+100x4 [100, 2, 100] full 198.976µs
+100x4 [100, 2, 100] prefix 508.948µs
+100x4 [100, 2, 100] lazy 502.805µs
+100x4 [100, 2, 100] repeat 474.08µs
+100x64 [2, 5] full 523.416µs
+100x64 [2, 5] prefix 261.327µs
+100x64 [2, 5] lazy 266.296µs
+100x64 [2, 5] repeat 373.425µs
+100x64 [100, 2, 100] full 541.26µs
+100x64 [100, 2, 100] prefix 872.854µs
+100x64 [100, 2, 100] lazy 872.864µs
+100x64 [100, 2, 100] repeat 4.15899ms
+1000x4 [2, 5] full 1.512475ms
+1000x4 [2, 5] prefix 193.997µs
+1000x4 [2, 5] lazy 190.94µs
+1000x4 [2, 5] repeat 183.055µs
+1000x4 [1000, 2, 1000] full 1.258923ms
+1000x4 [1000, 2, 1000] prefix 3.081649ms
+1000x4 [1000, 2, 1000] lazy 3.101839ms
+1000x4 [1000, 2, 1000] repeat 2.862414ms
+real [2, 5] full 2.213455ms
+real [2, 5] prefix 2.509389ms
+real [2, 5] lazy 2.528486ms
+real [2, 5] repeat 2.692124ms
+real [10, 2, 10] full 2.884207ms
+real [10, 2, 10] prefix 4.054577ms
+real [10, 2, 10] lazy 4.075959ms
+real [10, 2, 10] repeat 4.855642ms
+memory TSV 18.049183ms
+file TSV 18.272918ms
+mapping TSV 19.45403ms
+threads 1 7.667509ms
+threads 2 4.33902ms
+threads 4 2.506815ms
