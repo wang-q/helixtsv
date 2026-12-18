@@ -103,3 +103,6 @@ read_chunk 成功后可以继续调用 next_row 或 next_row_memchr2。两者从
 `cargo run --quiet --example chunk_copy < input.tsv > output.tsv` 逐块原样输出。
 示例先写出 read_chunk 已交付的完整行，再检查读取结果。Interrupted 可以立即重试。
 WouldBlock 应由宿主等待输入就绪，示例直接返回错误。写入失败时停止，不能重读已消费的块。
+
+即使底层每次只返回一个字节，读取器仍会保留未结束的行。若连续两次收到
+Interrupted，第二次可能没有交付任何完整行。只有成功返回 Ok(0) 才表示流已结束。

@@ -221,3 +221,59 @@ fn switch_between_header_chunks_rows_and_raw_output() {
         }
     }
 }
+
+#[test]
+fn repeated_interruptions_at_every_byte_boundary() {
+    struct Short<'a> {
+        remaining: &'a [u8],
+        interruptions: u8,
+    }
+    impl Read for Short<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.interruptions > 0 {
+                self.interruptions -= 1;
+                return Err(ErrorKind::Interrupted.into());
+            }
+            let Some((&byte, rest)) = self.remaining.split_first() else {
+                return Ok(0);
+            };
+            buf[0] = byte;
+            self.remaining = rest;
+            self.interruptions = 2;
+            Ok(1)
+        }
+    }
+
+    let data = b"\r\n\xff\t\r\n\nnext\nlast";
+    for target in 1..=data.len() + 1 {
+        let mut reader = TsvReader::with_capacity(
+            Short {
+                remaining: data,
+                interruptions: 2,
+            },
+            1,
+        );
+        let mut received = Vec::new();
+        let mut block = Vec::new();
+        let mut errors = 0;
+        loop {
+            let result = reader.read_chunk(&mut block, target);
+            received.extend_from_slice(&block);
+            assert_eq!(received, data[..received.len()]);
+            let rows = received.split_inclusive(|&b| b == 10).count();
+            assert_eq!(reader.position(), (received.len() as u64, rows as u64));
+            match result {
+                Ok(0) => break,
+                Ok(n) => assert_eq!(n, block.len()),
+                Err(e) => {
+                    assert_eq!(e.kind(), ErrorKind::Interrupted);
+                    assert!(block.is_empty() || block.ends_with(b"\n"));
+                    errors += 1;
+                    assert!(errors <= 2 * (data.len() + 1));
+                }
+            }
+        }
+        assert_eq!(errors, 2 * (data.len() + 1));
+        assert_eq!(received, data);
+    }
+}
