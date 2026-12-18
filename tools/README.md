@@ -11,7 +11,7 @@ Run from the repository root. These tools are excluded from the published crate.
 
 ## Archived performance experiments
 
-[Experiment log](../docs/PERFORMANCE_PLAN.md) records the inputs, commands and limitations.
+[Experiment log](../docs/archive/PERFORMANCE_PLAN.md) records the inputs, commands and limitations.
 The Rust helpers run separately from the library. Source rewriting in width.py and
 wasm_batches.py operates on temporary copies and assumes the tested source layout.
 

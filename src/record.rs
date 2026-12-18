@@ -64,13 +64,7 @@ impl<'a, 'b> Row for TsvRow<'a, 'b> {
 
         let start = if idx == 1 { 0 } else { self.ends[idx - 2] + 1 };
 
-        // Fix for when ends includes the last field end (like TsvRecord does)
-        // If start > self.line.len(), it means previous field ended at line end or past it.
-        // TsvRecord pushes line.len() as last end.
-        // If line="a\tb", len=3. ends=[1, 3].
-        // Field 1: start=0.
-        // Field 2: start=ends[0]+1=2.
-        // Field 3: start=ends[1]+1=4. > line.len().
+        // A final offset equal to the line length already ends the last field.
         if start > self.line.len() {
             return None;
         }
@@ -91,6 +85,7 @@ impl<'a, 'b> Row for TsvRow<'a, 'b> {
 /// A wrapper for `&[&str]` to implement `Row` trait.
 /// This is useful for tests or when working with already split strings.
 pub struct StrSliceRow<'a> {
+    /// Fields in input order. Row access uses one-based column numbers.
     pub fields: &'a [&'a str],
 }
 
@@ -258,6 +253,7 @@ impl Row for TsvRecord {
     }
 }
 
+/// Borrowed fields of an owned record, including empty fields.
 pub struct TsvRecordIter<'a> {
     record: &'a TsvRecord,
     pos: usize,

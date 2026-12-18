@@ -6,6 +6,8 @@
 //! # Available Implementations
 //!
 //! - **SSE2** (`sse2`): x86_64 128-bit SIMD (all x86_64 CPUs)
+//! - **AVX2** (opt-in with runtime detection on x86_64)
+//! - **SIMD128** (wasm32 builds with simd128 enabled)
 //! - **NEON** (`neon`): ARM aarch64 128-bit SIMD (all aarch64 CPUs)
 
 #[cfg(target_arch = "x86_64")]
@@ -16,7 +18,7 @@ pub mod neon;
 
 /// Trait for SIMD delimiter searchers.
 ///
-/// This trait abstracts over SSE2 and NEON implementations, allowing
+/// This trait abstracts over the platform searchers, allowing
 /// platform-agnostic code to use SIMD acceleration.
 ///
 /// Note: CR (`\r`) is not searched directly. Instead, when a newline is found,
@@ -31,8 +33,8 @@ pub trait DelimiterSearcher {
     ///
     /// # Safety
     ///
-    /// This function is safe on platforms where the SIMD implementation
-    /// is supported (SSE2 on x86_64, NEON on aarch64).
+    /// The caller must ensure the CPU supports the selected instruction set
+    /// for the entire search, including runtime AVX2 detection when required.
     unsafe fn new(tab: u8, newline: u8) -> Self
     where
         Self: Sized;
@@ -41,7 +43,7 @@ pub trait DelimiterSearcher {
     fn search<'a>(&'a self, haystack: &'a [u8]) -> impl Iterator<Item = usize>;
 }
 
-/// Check if SIMD acceleration is available on this platform.
+/// Whether this build has a SIMD backend. This does not report AVX2 selection.
 #[inline]
 pub fn is_simd_available() -> bool {
     #[cfg(any(

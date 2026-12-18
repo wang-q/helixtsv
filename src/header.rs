@@ -126,16 +126,12 @@ impl Default for HeaderConfig {
     }
 }
 
-/// Information about a detected header (returned by TsvReader).
+/// Header bytes returned by [crate::TsvReader::read_header_mode].
 ///
-/// This is an internal type used by `TsvReader` to return header detection results.
-/// Commands should use [`Header`] instead for unified header handling.
-///
-/// The relationship between `lines` and `column_names_line`:
-/// - For `FirstLine` mode: `lines` contains 1 line, `column_names_line` is that line
-/// - For `LinesN(n)` mode: `lines` contains n lines, `column_names_line` is the last line
-/// - For `HashLines` mode: `lines` contains hash lines, `column_names_line` is `None`
-/// - For `HashLines1` mode: `lines` contains hash lines + column names, `column_names_line` is the last line
+/// FirstLine stores only column names. LinesN stores up to N lines without
+/// inferring names. Both hash modes store comments in [Self::lines];
+/// HashLines1 stores the following column names separately when present.
+/// Use [Header::from_info] for name-based lookup.
 pub struct HeaderInfo {
     /// All header lines (e.g., comment lines, or first N lines).
     pub(crate) lines: Vec<Vec<u8>>,
@@ -411,7 +407,7 @@ mod tests {
     #[test]
     fn test_handler_first_line_empty_skipped() {
         // HeaderHandler treats empty lines as data (not header)
-        // This differs from detect_header behavior
+        // The reader API counts physical lines in LinesN mode
         let config = HeaderConfig::new().enabled();
         let mut handler = HeaderHandler::new(config);
 

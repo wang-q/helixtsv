@@ -4,7 +4,7 @@
 
 保留 0.2 系列兼容性。新增向量追加、修复部分写入后的续传，整行与表头读取不再建立字段索引。
 内存分块 split_chunks 和流式 read_chunk 纳入公开接口。验收时检查原始字节、位置、失败重试与并行示例。
-实验结论见[性能计划](PERFORMANCE_PLAN.md)。下面的覆盖率与历史基准属于 0.2.0。
+实验结论见[性能实验归档](archive/PERFORMANCE_PLAN.md)。下面的覆盖率与历史基准属于 0.2.0。
 
 ## 0.2.0 基线
 
@@ -71,3 +71,22 @@ Reader benchmarks 每周在 Linux 运行 `cargo bench --locked --bench tsv_reade
 运行 `sh benches/wasm/run.sh`。Node 在基础版和 SIMD128 版计时前分别检查
 借用分块、跨缓冲区 CRLF、行长超限后的完整前缀、放宽上限重试及切换单行读取。
 每次核对原始字节和累计位置。断言失败时终止，避免把错误路径计入基准。
+
+## 分块接口合入后的覆盖率
+
+Linux x86_64，启用 avx2，未排除实验代码。使用 cargo llvm-cov 分两次运行。
+手工后端对照需要支持 AVX2 的处理器。
+
+| 测量范围 | 行覆盖率 | 未覆盖行 / 总行 | 函数覆盖率 |
+| --- | ---: | ---: | ---: |
+| 常规全功能测试 | 94.23% | 109 / 1888 | 97.31% |
+| 加入手工性能实验 | 98.20% | 34 / 1888 | 100% |
+
+```sh
+cargo llvm-cov --locked --all-features --summary-only --show-missing-lines
+cargo llvm-cov --locked --all-features --summary-only --show-missing-lines -- --include-ignored
+```
+
+常规测试尚未达到 98% 目标。手工计时和容量实验贡献了额外覆盖，
+不能替代行为断言。本轮为原样复制补充读写中断、写入端关闭和输入暂不可读后的重试测试。
+行覆盖统计不包含其他架构的专用后端，也不等同于分支覆盖。

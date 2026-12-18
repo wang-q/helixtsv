@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -370 820 370" width="820" height="370">
+<rect x="0" y="-370" width="820" height="370" rx="0" fill="#ffffff"/>
+<text x="22" y="-333" white-space="pre" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="21" fill="#243950" text-anchor="start">流式分块  /  四线程耗时与加速比</text>
+<rect x="529" y="-345" width="16" height="11" rx="0" fill="#8296ad"/>
+<text x="553" y="-333" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">逐行追加</text>
+<rect x="664" y="-345" width="16" height="11" rx="0" fill="#008577"/>
+<text x="688" y="-333" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">批量追加</text>
+<rect x="170" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="166" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">0</text>
+<rect x="266" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="262" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">10</text>
+<rect x="362" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="358" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">20</text>
+<rect x="458" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="454" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">30</text>
+<rect x="554" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="550" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">40</text>
+<rect x="650" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="646" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">50</text>
+<text x="720" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">ms</text>
+<text x="22" y="-268" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">价格过滤</text>
+<rect x="170" y="-290" width="139.5" height="15" rx="0" fill="#8296ad"/>
+<text x="317.5" y="-277" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">14.531</text>
+<rect x="170" y="-271" width="106.04" height="15" rx="0" fill="#008577"/>
+<text x="284.04" y="-258" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">11.046</text>
+<text x="718" y="-268" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.32×</text>
+<text x="22" y="-134" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">全部输出</text>
+<rect x="170" y="-156" width="397.07" height="15" rx="0" fill="#8296ad"/>
+<text x="575.07" y="-143" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">41.361</text>
+<rect x="170" y="-137" width="362.35" height="15" rx="0" fill="#008577"/>
+<text x="540.35" y="-124" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">37.745</text>
+<text x="718" y="-134" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.10×</text>
+</svg>

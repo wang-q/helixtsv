@@ -51,3 +51,10 @@ TVA 的独立行过滤和可合并统计可按块执行。有序输出按块序�
 宿主需要在重试前接收已完成的记录，或像实验工具一样直接终止任务。
 按需取列沿用 for_each_line 和切片迭代，完整索引使用 next_row。
 真实窄表与宽表的性能分界不同，暂不增加独立投影 API。
+
+## 接口维护
+
+公开 API 保持 0.2 系列兼容。新调用使用 for_each_line，历史入口
+for_each_line_legacy 仍供已有调用与基准使用。next_row_memchr2 用于显式选择
+对照路径。is_simd_available 表示构建中包含 SIMD 后端，不能据此判断是否选中 AVX2。
+[性能数据](BENCHMARKS.md)汇总测量方法与图表，[实验归档](archive/PERFORMANCE_PLAN.md)保留原始样本和未采用方案。

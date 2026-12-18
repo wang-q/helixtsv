@@ -556,9 +556,9 @@ impl<R: Read> TsvReader<R> {
         self.next_row_simd_internal::<NeonSearcher>(delimiter)
     }
 
-    /// Iterate over records using a closure (legacy two-pass implementation).
+    /// Compatibility path for historical line benchmarks.
     ///
-    /// This method uses the old two-pass scanning approach (first find `\n`, then process).
+    /// Prefer [Self::for_each_line] for incremental scanning across short reads.
     /// It is kept for benchmarking purposes and backward compatibility.
     ///
     /// The closure receives a `&[u8]` slice representing the record (excluding the newline).
@@ -590,7 +590,7 @@ impl<R: Read> TsvReader<R> {
                     Self::check_length(content_end - self.pos, self.limit)?;
                     let record = &self.buf[self.pos..content_end];
                     // Call the function
-                    // If function returns Interrupted, we stop but don't propagate error (if caller handles it)
+                    // Interrupted advances past this line before returning the error.
                     match func(record) {
                         Ok(_) => {}
                         Err(e) if e.kind() == io::ErrorKind::Interrupted => {

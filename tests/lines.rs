@@ -155,3 +155,49 @@ fn append_remaining_bytes_after_read_error() {
     assert_eq!(v, b"prefixabcdef");
     assert_eq!(r.append_remainder_to(&mut v).unwrap(), 0);
 }
+
+#[test]
+fn raw_copy_retries_interrupted_io_and_retains_unwritten_bytes() {
+    struct Source(u8);
+    impl std::io::Read for Source {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.0 += 1;
+            match self.0 {
+                1 => Err(ErrorKind::Interrupted.into()),
+                2 => {
+                    buf[..3].copy_from_slice(b"abc");
+                    Ok(3)
+                }
+                3 => Err(ErrorKind::WouldBlock.into()),
+                _ => Ok(0),
+            }
+        }
+    }
+    struct Sink(bool);
+    impl std::io::Write for Sink {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            if std::mem::take(&mut self.0) {
+                Err(ErrorKind::Interrupted.into())
+            } else {
+                Err(ErrorKind::BrokenPipe.into())
+            }
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut r = TsvReader::new(Source(0));
+    assert_eq!(
+        r.copy_remainder_to(&mut Sink(true)).unwrap_err().kind(),
+        ErrorKind::BrokenPipe
+    );
+    assert_eq!(r.position(), (0, 0));
+    let mut out = vec![];
+    assert_eq!(
+        r.copy_remainder_to(&mut out).unwrap_err().kind(),
+        ErrorKind::WouldBlock
+    );
+    assert_eq!(r.position(), (3, 0));
+    assert_eq!(r.copy_remainder_to(&mut out).unwrap(), 0);
+    assert_eq!(out, b"abc");
+}
