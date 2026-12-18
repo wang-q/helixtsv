@@ -45,9 +45,11 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 
 回调返回读取或写入错误时应向上传播。整行接口交付的内容已经去掉行尾，逐行重新写出时需要自行补换行。
 
-`TsvRow` 借用当前行和字段位置。下一次读取前结束借用。只保留一个键时，复制对应字段即可。要保存整条记录，可用 `TsvRecord::from_row` 复制当前行并持有数据。若只遍历当前行，可以对 `1..=row.field_count()` 逐列调用 `get_bytes`，无需构造字段字符串数组。
+`TsvRow` 借用当前行和字段位置。下一次读取前结束借用。只保留一个键时，复制对应字段即可。要保存整条记录，可用 `TsvRecord::from_row` 复制当前行并持有数据。若只遍历当前行，可以用 `row.iter()` 或 `for field in &row` 顺序借用字段，无需构造字段字符串数组。
 
 [读取器设计](DESIGN.md)解释字段位置及缓冲区的复用方式。
 按列名访问时，Header::column_number 的结果可以直接传给 Row::get_bytes。
 
 重复列名和空名称都占用实际列。column_count 返回列数，column_number 对重名列返回最后一次出现的位置。
+
+重复保存记录时，可先创建 TsvRecord::new()，每次调用 saved.copy_from_row(&row) 复用已分配的字节和偏移缓冲区。

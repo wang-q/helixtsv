@@ -49,3 +49,16 @@ fn delimiter_every_lane() {
         assert_eq!(x.get_bytes(2), Some(&data[i + 1..64 + i]));
     }
 }
+#[test]
+fn iterate_and_reuse() {
+    let mut r = TsvReader::with_capacity(&b"\tA\t\xff\t\n\nx\ty"[..], 1);
+    let mut saved = TsvRecord::new();
+    while let Some(row) = r.next_row(9).unwrap() {
+        let expected: Vec<_> = row.as_line().split(|b| *b == 9).collect();
+        assert_eq!(row.iter().len(), expected.len());
+        assert_eq!((&row).into_iter().collect::<Vec<_>>(), expected);
+        saved.copy_from_row(&row);
+        assert_eq!(saved.iter().collect::<Vec<_>>(), expected);
+    }
+    assert_eq!(saved.as_line(), b"x\ty");
+}

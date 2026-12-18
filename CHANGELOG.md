@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0 (unreleased)
+- Iterate over borrowed rows and reuse owned records with copy_from_row. Preserve scan progress across short reads.
 - Count duplicate and unnamed columns in Header::column_count.
 
 - Use one-based Row::get_bytes instead of TsvRecord::get. Replace Header::get_index with Header::column_number and remove manual increments.

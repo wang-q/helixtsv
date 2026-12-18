@@ -77,3 +77,14 @@
 ## 重绘
 
 在仓库根目录运行 `python3 tools/plot.py`。脚本读取本页两张数据表，将 HelixLang 源码和 SVG 写入 `docs/figures/`。默认使用相邻仓库的 `helixlang/target/release/hxs`，也可用环境变量 HXS 指定可执行文件路径。原生和 WASM 采用不同采样方法，倍数只在各自组内比较。
+
+## 顺序遍历复测
+
+相同的内存输入、读取器和字段消费操作，固定逻辑 CPU 6，各 100 个样本。下表单列这一轮测量，上方保留原始基线。
+
+| 场景 | 耗时 µs |
+| --- | ---: |
+| tsv_parsing_short/borrowed_fields | 26.923 |
+| tsv_parsing_short/tva_for_each_row_single_pass | 45.703 |
+| tsv_parsing_wide/borrowed_fields | 79.620 |
+| tsv_parsing_wide/tva_for_each_row_single_pass | 148.45 |

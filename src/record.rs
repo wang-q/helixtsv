@@ -271,6 +271,53 @@ impl<'a> Iterator for TsvRecordIter<'a> {
     }
 }
 
+/// Sequential access to borrowed fields, including trailing empty fields.
+pub struct Fields<'a> {
+    line: &'a [u8],
+    ends: std::slice::Iter<'a, usize>,
+    start: usize,
+}
+impl<'a> Iterator for Fields<'a> {
+    type Item = &'a [u8];
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        let end = *self.ends.next()?;
+        let field = &self.line[self.start..end];
+        self.start = end + 1;
+        Some(field)
+    }
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.ends.size_hint()
+    }
+}
+impl ExactSizeIterator for Fields<'_> {}
+impl std::iter::FusedIterator for Fields<'_> {}
+impl TsvRow<'_, '_> {
+    /// Iterate over the fields without copying or decoding bytes.
+    pub fn iter(&self) -> Fields<'_> {
+        Fields {
+            line: self.line,
+            ends: self.ends.iter(),
+            start: 0,
+        }
+    }
+}
+impl<'a> IntoIterator for &'a TsvRow<'_, '_> {
+    type Item = &'a [u8];
+    type IntoIter = Fields<'a>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+impl TsvRecord {
+    /// Replace this record while reusing its byte and offset buffers.
+    pub fn copy_from_row(&mut self, row: &TsvRow<'_, '_>) {
+        self.clear();
+        self.line.extend_from_slice(row.line);
+        self.ends.extend_from_slice(row.ends);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

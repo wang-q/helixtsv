@@ -287,20 +287,13 @@ impl<R: Read> TsvReader<R> {
                         return Ok(None);
                     }
 
-                    // Need to refill buffer
-                    if field_start >= line_start {
-                        // We have partial data - move it to front and continue
+                    if line_start > 0 {
                         self.buf.copy_within(line_start..self.len, 0);
                         self.len -= line_start;
-                        field_start -= line_start;
-                    } else if field_start >= self.len {
-                        field_start = 0;
-                        self.len = 0;
+                        self.pos = 0;
+                        line_start = 0;
                     }
-                    self.pos = 0;
-                    // After moving data, line_start is now at position 0
-                    line_start = 0;
-
+                    field_start = self.len;
                     // Grow buffer if needed for large records
                     if self.len == self.buf.len() {
                         self.buf.resize(self.buf.len() * 2, 0);
@@ -347,64 +340,16 @@ impl<R: Read> TsvReader<R> {
 
         let searcher = S::new(delimiter, b'\n');
         let mut line_start = self.pos;
-
+        let mut scanned = self.pos;
         loop {
-            let available = &self.buf[self.pos..self.len];
-
-            if available.is_empty() {
-                if self.eof {
-                    // Handle last record without newline
-                    if line_start < self.len {
-                        let line_end = self.len;
-                        let content_end = if line_end > line_start
-                            && line_end > 0
-                            && self.buf[line_end - 1] == b'\r'
-                        {
-                            line_end - 1 - line_start
-                        } else {
-                            line_end - line_start
-                        };
-                        seps.push(content_end);
-                        self.pos = self.len;
-
-                        return Ok(Some(TsvRow {
-                            line: &self.buf[line_start..line_end],
-                            ends: seps.as_slice(),
-                        }));
-                    }
-                    return Ok(None);
-                }
-
-                // Need to refill buffer
-                if self.pos > 0 {
-                    self.buf.copy_within(self.pos..self.len, 0);
-                    self.len -= self.pos;
-                    line_start = 0;
-                    self.pos = 0;
-                }
-
-                // Grow buffer if needed
-                if self.len == self.buf.len() {
-                    self.buf.resize(self.buf.len() * 2, 0);
-                }
-
-                // Read more data
-                let read_len = self.reader.read(&mut self.buf[self.len..])?;
-                if read_len == 0 {
-                    self.eof = true;
-                } else {
-                    self.len += read_len;
-                }
-                continue;
-            }
-
+            let available = &self.buf[scanned..self.len];
             // Use SIMD to find delimiters
             let mut found_newline = false;
             let mut newline_pos = 0;
 
             for pos in searcher.search(available) {
                 let byte = available[pos];
-                let abs_pos = self.pos + pos;
+                let abs_pos = scanned + pos;
 
                 if byte == delimiter {
                     // Field delimiter
@@ -458,14 +403,14 @@ impl<R: Read> TsvReader<R> {
                 return Ok(None);
             }
 
-            // Move partial data to front and refill
-            self.buf.copy_within(self.pos..self.len, 0);
-            self.len -= self.pos;
-            // Reset line_start and seps since we're moving the data to the front of the buffer
-            line_start = 0;
-            seps.clear();
-            self.pos = 0;
-
+            // Offsets are relative to the row, so compaction preserves them.
+            if line_start > 0 {
+                self.buf.copy_within(line_start..self.len, 0);
+                self.len -= line_start;
+                self.pos = 0;
+                line_start = 0;
+            }
+            scanned = self.len;
             // Grow buffer if needed
             if self.len == self.buf.len() {
                 self.buf.resize(self.buf.len() * 2, 0);

@@ -374,6 +374,19 @@ fn run_benchmarks(
     // 13. TVA TsvReader with for_each_row (True single-pass scanning)
     // Uses SIMD (SSE2/NEON) to find both tabs and newlines in one pass.
     // No secondary field splitting needed - field boundaries are pre-calculated.
+    group.bench_function("borrowed_fields", |b| {
+        b.iter(|| {
+            let mut reader = helixtsv::TsvReader::new(std::io::Cursor::new(data.as_bytes()));
+            reader
+                .for_each_row(b'\t', |row| {
+                    for field in row {
+                        black_box(field);
+                    }
+                    Ok(())
+                })
+                .unwrap();
+        })
+    });
     group.bench_function("tva_for_each_row_single_pass", |b| {
         b.iter(|| {
             let cursor = std::io::Cursor::new(data.as_bytes());
