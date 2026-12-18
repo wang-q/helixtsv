@@ -1,105 +1,128 @@
 # TSV 读取基准
 
-两组 Criterion 基准都测量 HelixTSV。为便于比较历次运行，部分用例沿用 tva_ 前缀。数据在内存中生成，计时不包括文件系统、解压和下游求值。
+## 逐字段读取
 
-| 组 | 测量内容 |
-| --- | --- |
-| tsv_parsing_short/algo_chunked_reader_sim | 47.211 (47.129–47.310) | 1.499 | 10 |
-| tsv_parsing_short/algo_manual_byte_loop | 94.671 (94.500–94.861) | 0.748 | 1 |
-| tsv_parsing_short/algo_memchr2_simd_loop | 47.233 (47.164–47.323) | 1.499 | 13 |
-| tsv_parsing_short/algo_memchr_inline_loop | 93.678 (93.307–94.092) | 0.756 | 10 |
-| tsv_parsing_short/algo_memchr_reused_buffer | 62.485 (62.444–62.527) | 1.133 | 5 |
-| tsv_parsing_short/algo_naive_split_collect | 284.254 (277.661–292.261) | 0.249 | 10 |
-| tsv_parsing_short/algo_std_split_iter | 101.029 (100.874–101.180) | 0.701 | 3 |
-| tsv_parsing_short/csv_crate | 83.830 (83.777–83.888) | 0.844 | 4 |
-| tsv_parsing_short/simd_csv_crate | 53.197 (53.171–53.229) | 1.331 | 0 |
-| tsv_parsing_short/tsv_record_struct | 93.810 (93.780–93.842) | 0.755 | 12 |
-| tsv_parsing_short/tva_for_each_line_then_memchr | 44.140 (44.133–44.149) | 1.604 | 5 |
-| tsv_parsing_short/tva_for_each_row_single_pass | 42.164 (41.974–42.371) | 1.679 | 14 |
-| tsv_parsing_wide/algo_chunked_reader_sim | 184.637 (184.511–184.807) | 0.605 | 10 |
-| tsv_parsing_wide/algo_manual_byte_loop | 109.577 (109.442–109.717) | 1.020 | 4 |
-| tsv_parsing_wide/algo_memchr2_simd_loop | 186.802 (186.786–186.820) | 0.598 | 2 |
-| tsv_parsing_wide/algo_memchr_inline_loop | 183.411 (183.126–183.722) | 0.609 | 8 |
-| tsv_parsing_wide/algo_memchr_reused_buffer | 158.947 (158.754–159.337) | 0.703 | 8 |
-| tsv_parsing_wide/algo_naive_split_collect | 515.603 (515.057–516.164) | 0.217 | 3 |
-| tsv_parsing_wide/algo_std_split_iter | 174.652 (174.318–175.111) | 0.640 | 9 |
-| tsv_parsing_wide/csv_crate | 202.962 (202.552–203.661) | 0.551 | 2 |
-| tsv_parsing_wide/simd_csv_crate | 113.650 (113.596–113.713) | 0.983 | 5 |
-| tsv_parsing_wide/tsv_record_struct | 232.565 (232.476–232.692) | 0.481 | 4 |
-| tsv_parsing_wide/tva_for_each_line_then_memchr | 136.333 (136.181–136.553) | 0.820 | 5 |
-| tsv_parsing_wide/tva_for_each_row_single_pass | 136.818 (136.778–136.860) | 0.817 | 1 |
-| tsv_reader/allocation_overhead/for_each_line/1000rows_1000cols | 621.565 (621.299–621.882) | 20.647 | 8 |
-| tsv_reader/allocation_overhead/for_each_line/1000rows_100cols | 54.646 (54.554–54.816) | 21.798 | 11 |
-| tsv_reader/allocation_overhead/for_each_line/1000rows_500cols | 286.560 (286.477–286.647) | 22.214 | 6 |
-| tsv_reader/allocation_overhead/with_ends_alloc/1000rows_1000cols | 1720.683 (1719.727–1721.823) | 7.458 | 4 |
-| tsv_reader/allocation_overhead/with_ends_alloc/1000rows_100cols | 147.099 (147.061–147.143) | 8.098 | 4 |
-| tsv_reader/allocation_overhead/with_ends_alloc/1000rows_500cols | 787.699 (787.545–787.867) | 8.081 | 6 |
-| tsv_reader/allocation_overhead/without_ends_alloc/1000rows_1000cols | 632.730 (632.406–633.097) | 20.283 | 4 |
-| tsv_reader/allocation_overhead/without_ends_alloc/1000rows_100cols | 54.679 (54.579–54.789) | 21.785 | 8 |
-| tsv_reader/allocation_overhead/without_ends_alloc/1000rows_500cols | 291.128 (290.683–291.586) | 21.865 | 14 |
-| tsv_reader/methods/for_each_line_legacy/10000rows_50cols | 1661.425 (1660.527–1662.689) | 3.837 | 11 |
-| tsv_reader/methods/for_each_line_legacy/10000rows_5cols | 177.744 (177.674–177.827) | 3.377 | 4 |
-| tsv_reader/methods/for_each_line_legacy/1000rows_50cols | 162.411 (162.378–162.452) | 3.638 | 6 |
-| tsv_reader/methods/for_each_line_legacy/1000rows_5cols | 17.856 (17.853–17.859) | 3.101 | 5 |
-| tsv_reader/methods/for_each_line_only/10000rows_50cols | 303.760 (303.379–304.221) | 20.985 | 0 |
-| tsv_reader/methods/for_each_line_only/10000rows_5cols | 55.929 (55.912–55.948) | 10.731 | 1 |
-| tsv_reader/methods/for_each_line_only/1000rows_50cols | 26.678 (26.670–26.685) | 22.151 | 6 |
-| tsv_reader/methods/for_each_line_only/1000rows_5cols | 5.731 (5.728–5.735) | 9.661 | 11 |
-| tsv_reader/methods/for_each_line_with_split/10000rows_50cols | 1716.978 (1716.652–1717.347) | 3.713 | 2 |
-| tsv_reader/methods/for_each_line_with_split/10000rows_5cols | 188.956 (188.904–189.009) | 3.176 | 1 |
-| tsv_reader/methods/for_each_line_with_split/1000rows_50cols | 167.684 (167.643–167.733) | 3.524 | 8 |
-| tsv_reader/methods/for_each_line_with_split/1000rows_5cols | 18.383 (18.378–18.391) | 3.012 | 6 |
-| tsv_reader/simd_compare/auto/10000rows_50cols | 1636.467 (1636.040–1636.938) | 3.895 | 4 |
-| tsv_reader/simd_compare/auto/10000rows_5cols | 188.450 (188.212–188.778) | 3.185 | 9 |
-| tsv_reader/simd_compare/auto/1000rows_50cols | 158.691 (158.609–158.762) | 3.724 | 12 |
-| tsv_reader/simd_compare/auto/1000rows_5cols | 19.113 (19.058–19.160) | 2.897 | 14 |
-| tsv_reader/simd_compare/memchr2/10000rows_50cols | 2742.592 (2742.047–2743.175) | 2.324 | 3 |
-| tsv_reader/simd_compare/memchr2/10000rows_5cols | 259.407 (259.112–259.750) | 2.314 | 19 |
-| tsv_reader/simd_compare/memchr2/1000rows_50cols | 273.120 (272.991–273.264) | 2.164 | 3 |
-| tsv_reader/simd_compare/memchr2/1000rows_5cols | 26.297 (26.274–26.324) | 2.105 | 19 |
+![原生逐字段吞吐量](figures/native.svg)
+
+左侧为行数与列数，右侧为自动路径相对于 memchr2 的吞吐量倍数。x86_64 自动使用 SSE2。所有输入已在内存中，不含文件读取、解压和下游计算。
+
+## 复现
+
+在 Linux x86_64 上固定逻辑 CPU 6，顺序运行以下命令。原生测量使用提交 8cf8759，每项 100 个样本。表内为完整输入的耗时估计及 95% 置信区间，线性采样用斜率，平坦采样用均值。
+
+```sh
+taskset -c 6 cargo bench --locked --bench tsv_parse --bench tsv_reader --bench strategies -- --noplot --save-baseline p6
+taskset -c 6 sh benches/wasm/run.sh
+```
 
 ## WASM SIMD128
 
-运行 `taskset -c 6 sh benches/wasm/run.sh`。Node.js 24.22.2 分别加载基础版和启用 +simd128 的模块。每版先对照逐行字节和字段偏移，再在模块内部生成 10000 行输入。逐字段访问，核对字段总数，交替执行两条路径，各预热 20 次并取随后 100 次吞吐量的中位数。单位为 GiB/s。
+![WASM 逐字段吞吐量](figures/wasm.svg)
 
-![WASM 基础版两条路径接近，启用 SIMD128 后分别达到 1.43 和 1.92 倍](figures/wasm.svg)
+Node.js 中每种构建分别预热 20 次、测量 100 次，取吞吐量中位数，单位 GiB/s。每组 10000 行。基础版两条路径均使用 memchr2。
 
 | 构建 | 列数 | memchr2 | 自动路径 |
 | --- | ---: | ---: | ---: |
-| 基础 | 5 | 1.653 | 1.654 |
-| 基础 | 50 | 1.971 | 1.969 |
-| SIMD128 | 5 | 1.709 | 2.451 |
-| SIMD128 | 50 | 1.863 | 3.571 |
+| 基础 | 5 | 1.272 | 1.277 |
+| 基础 | 50 | 1.840 | 1.840 |
+| SIMD128 | 5 | 1.321 | 1.649 |
+| SIMD128 | 50 | 1.829 | 3.385 |
 
-基础版两列均调用 memchr2。启用 SIMD128 后，自动路径使用手写扫描器。选择发生在编译时。测试不包含浏览器文件读取和 JS 数据传输。
+## 顺序遍历
 
+相同的 3000 行输入，每个字段交给 black_box。对比顺序迭代与逐列 get_bytes。
+
+- short 迭代 2.539 GiB/s，逐列 1.614 GiB/s，吞吐量比 1.57。
+- wide 迭代 1.374 GiB/s，逐列 0.795 GiB/s，吞吐量比 1.73。
+
+## 读取策略
+
+cols5 和 cols100 各 2000 行，后缀 0 表示交付整行，其他数字是一基列号。indexed 建立全列索引，line 和 legacy 分行后从左向右选列，slice 直接借用内存。每项先逐行校验。allocation_overhead 同时包含扫描与偏移写入，不能单独归因于内存分配。
+
+## 全部测量
+
+| 场景 | 耗时 µs（95% 区间） | GiB/s |
+| --- | ---: | ---: |
+| cols100/indexed_0 | 226.340 (226.096–226.640) | 6.531 |
+| cols100/indexed_100 | 229.773 (229.547–230.033) | 6.433 |
+| cols100/indexed_3 | 229.208 (228.970–229.474) | 6.449 |
+| cols100/legacy_0 | 44.227 (44.207–44.248) | 33.422 |
+| cols100/legacy_100 | 646.332 (644.080–648.365) | 2.287 |
+| cols100/legacy_3 | 49.881 (49.856–49.908) | 29.634 |
+| cols100/line_0 | 69.342 (69.321–69.366) | 21.317 |
+| cols100/line_100 | 652.356 (652.122–652.689) | 2.266 |
+| cols100/line_3 | 80.275 (80.187–80.392) | 18.413 |
+| cols100/slice_0 | 21.057 (21.050–21.064) | 70.197 |
+| cols100/slice_100 | 609.351 (609.227–609.504) | 2.426 |
+| cols100/slice_3 | 28.390 (28.347–28.426) | 52.065 |
+| cols5/indexed_0 | 16.053 (16.009–16.100) | 4.157 |
+| cols5/indexed_3 | 19.172 (19.157–19.188) | 3.481 |
+| cols5/indexed_5 | 19.228 (19.203–19.256) | 3.470 |
+| cols5/legacy_0 | 11.213 (11.199–11.229) | 5.951 |
+| cols5/legacy_3 | 18.125 (18.083–18.179) | 3.681 |
+| cols5/legacy_5 | 34.593 (34.582–34.605) | 1.929 |
+| cols5/line_0 | 10.432 (10.284–10.569) | 6.397 |
+| cols5/line_3 | 18.966 (18.902–19.031) | 3.518 |
+| cols5/line_5 | 36.829 (36.556–37.083) | 1.812 |
+| cols5/slice_0 | 8.636 (8.634–8.638) | 7.727 |
+| cols5/slice_3 | 17.126 (17.118–17.135) | 3.896 |
+| cols5/slice_5 | 38.656 (38.626–38.691) | 1.726 |
+| tsv_parsing_short/algo_chunked_reader_sim | 46.743 (46.726–46.760) | 1.514 |
+| tsv_parsing_short/algo_manual_byte_loop | 94.087 (93.677–94.711) | 0.752 |
+| tsv_parsing_short/algo_memchr2_simd_loop | 47.216 (47.109–47.351) | 1.499 |
+| tsv_parsing_short/algo_memchr_inline_loop | 106.210 (105.690–106.756) | 0.666 |
+| tsv_parsing_short/algo_memchr_reused_buffer | 63.711 (63.683–63.742) | 1.111 |
+| tsv_parsing_short/algo_naive_split_collect | 302.927 (302.139–303.783) | 0.234 |
+| tsv_parsing_short/algo_std_split_iter | 114.427 (113.870–115.069) | 0.619 |
+| tsv_parsing_short/borrowed_fields | 27.872 (27.842–27.902) | 2.539 |
+| tsv_parsing_short/csv_crate | 89.215 (88.840–89.581) | 0.793 |
+| tsv_parsing_short/simd_csv_crate | 61.138 (61.102–61.174) | 1.158 |
+| tsv_parsing_short/tsv_record_struct | 94.307 (94.290–94.325) | 0.751 |
+| tsv_parsing_short/tva_for_each_line_then_memchr | 45.579 (45.537–45.620) | 1.553 |
+| tsv_parsing_short/tva_for_each_row_single_pass | 43.847 (43.789–43.917) | 1.614 |
+| tsv_parsing_wide/algo_chunked_reader_sim | 184.402 (184.357–184.456) | 0.606 |
+| tsv_parsing_wide/algo_manual_byte_loop | 105.415 (105.227–105.610) | 1.060 |
+| tsv_parsing_wide/algo_memchr2_simd_loop | 186.976 (186.953–187.006) | 0.598 |
+| tsv_parsing_wide/algo_memchr_inline_loop | 189.971 (189.766–190.180) | 0.588 |
+| tsv_parsing_wide/algo_memchr_reused_buffer | 153.940 (153.897–153.989) | 0.726 |
+| tsv_parsing_wide/algo_naive_split_collect | 592.243 (590.677–594.056) | 0.189 |
+| tsv_parsing_wide/algo_std_split_iter | 189.212 (188.438–190.101) | 0.591 |
+| tsv_parsing_wide/borrowed_fields | 81.346 (81.329–81.367) | 1.374 |
+| tsv_parsing_wide/csv_crate | 203.169 (203.086–203.258) | 0.550 |
+| tsv_parsing_wide/simd_csv_crate | 114.202 (114.163–114.247) | 0.979 |
+| tsv_parsing_wide/tsv_record_struct | 227.367 (227.292–227.454) | 0.492 |
+| tsv_parsing_wide/tva_for_each_line_then_memchr | 137.261 (137.149–137.406) | 0.814 |
+| tsv_parsing_wide/tva_for_each_row_single_pass | 140.622 (140.581–140.668) | 0.795 |
+| tsv_reader/allocation_overhead/for_each_line/1000rows_1000cols | 574.379 (573.984–574.770) | 22.343 |
+| tsv_reader/allocation_overhead/for_each_line/1000rows_100cols | 54.572 (54.546–54.608) | 21.827 |
+| tsv_reader/allocation_overhead/for_each_line/1000rows_500cols | 280.765 (280.526–280.993) | 22.672 |
+| tsv_reader/allocation_overhead/with_ends_alloc/1000rows_1000cols | 1517.091 (1516.363–1517.911) | 8.459 |
+| tsv_reader/allocation_overhead/with_ends_alloc/1000rows_100cols | 145.435 (145.384–145.489) | 8.190 |
+| tsv_reader/allocation_overhead/with_ends_alloc/1000rows_500cols | 751.690 (751.382–752.035) | 8.468 |
+| tsv_reader/allocation_overhead/without_ends_alloc/1000rows_1000cols | 587.280 (587.032–587.554) | 21.853 |
+| tsv_reader/allocation_overhead/without_ends_alloc/1000rows_100cols | 54.089 (54.067–54.115) | 22.022 |
+| tsv_reader/allocation_overhead/without_ends_alloc/1000rows_500cols | 290.855 (290.675–291.112) | 21.886 |
+| tsv_reader/methods/for_each_line_legacy/10000rows_50cols | 1662.379 (1661.992–1662.830) | 3.835 |
+| tsv_reader/methods/for_each_line_legacy/10000rows_5cols | 182.227 (182.173–182.296) | 3.294 |
+| tsv_reader/methods/for_each_line_legacy/1000rows_50cols | 162.828 (162.798–162.867) | 3.629 |
+| tsv_reader/methods/for_each_line_legacy/1000rows_5cols | 18.004 (18.001–18.006) | 3.075 |
+| tsv_reader/methods/for_each_line_only/10000rows_50cols | 312.630 (312.494–312.814) | 20.390 |
+| tsv_reader/methods/for_each_line_only/10000rows_5cols | 56.650 (56.610–56.688) | 10.595 |
+| tsv_reader/methods/for_each_line_only/1000rows_50cols | 30.217 (29.562–30.867) | 19.556 |
+| tsv_reader/methods/for_each_line_only/1000rows_5cols | 5.705 (5.700–5.710) | 9.705 |
+| tsv_reader/methods/for_each_line_with_split/10000rows_50cols | 1781.716 (1781.517–1781.918) | 3.578 |
+| tsv_reader/methods/for_each_line_with_split/10000rows_5cols | 196.051 (195.710–196.464) | 3.061 |
+| tsv_reader/methods/for_each_line_with_split/1000rows_50cols | 174.869 (174.852–174.887) | 3.379 |
+| tsv_reader/methods/for_each_line_with_split/1000rows_5cols | 19.019 (19.015–19.024) | 2.911 |
+| tsv_reader/simd_compare/auto/10000rows_50cols | 1585.637 (1579.802–1594.033) | 4.020 |
+| tsv_reader/simd_compare/auto/10000rows_5cols | 168.818 (168.118–169.491) | 3.555 |
+| tsv_reader/simd_compare/auto/1000rows_50cols | 153.969 (153.660–154.242) | 3.838 |
+| tsv_reader/simd_compare/auto/1000rows_5cols | 16.749 (16.729–16.769) | 3.306 |
+| tsv_reader/simd_compare/memchr2/10000rows_50cols | 2648.461 (2647.748–2649.413) | 2.407 |
+| tsv_reader/simd_compare/memchr2/10000rows_5cols | 261.661 (261.398–261.890) | 2.294 |
+| tsv_reader/simd_compare/memchr2/1000rows_50cols | 263.185 (263.128–263.252) | 2.245 |
+| tsv_reader/simd_compare/memchr2/1000rows_5cols | 26.172 (26.165–26.179) | 2.116 |
 
 ## 重绘
 
-在仓库根目录运行 `python3 tools/plot.py`。脚本读取本页两张数据表，将 HelixLang 源码和 SVG 写入 `docs/figures/`。默认使用相邻仓库的 `helixlang/target/release/hxs`，也可用环境变量 HXS 指定可执行文件路径。原生和 WASM 采用不同采样方法，倍数只在各自组内比较。
-
-## 顺序遍历复测
-
-相同的内存输入、读取器和字段消费操作，固定逻辑 CPU 6，各 100 个样本。下表单列这一轮测量，上方保留原始基线。
-
-| 场景 | 耗时 µs |
-| --- | ---: |
-| tsv_parsing_short/borrowed_fields | 26.923 |
-| tsv_parsing_short/tva_for_each_row_single_pass | 45.703 |
-| tsv_parsing_wide/borrowed_fields | 79.620 |
-| tsv_parsing_wide/tva_for_each_row_single_pass | 148.45 |
-
-## P4 读取策略对照
-
-运行 `taskset -c 6 cargo bench --bench strategies -- --warm-up-time 1 --measurement-time 2 --sample-size 50 --noplot`。每组 2000 行，交替 LF 和 CRLF，末行无换行，每 17 行包含一行全空字段。每次测量前逐行比对参考拆分。单位为输入 GiB/s，结果交给 black_box，不解码或计算字段内容。
-
-| 表宽 | 目标 | 全列索引 | 分行后选列 | 旧分行后选列 | 直接内存切片 |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 5 | 整行 | 4.152 | 6.660 | 5.871 | 7.752 |
-| 5 | 第 3 列 | 3.459 | 3.433 | 3.680 | 3.920 |
-| 5 | 第 5 列 | 3.464 | 1.845 | 1.919 | 1.730 |
-| 100 | 整行 | 6.047 | 21.335 | 33.020 | 70.373 |
-| 100 | 第 3 列 | 6.009 | 17.610 | 29.734 | 52.285 |
-| 100 | 第 100 列 | 6.003 | 2.267 | 2.330 | 2.434 |
-
-全列索引使用 next_row 的行布局，按列号定位。其他三条路径先找到行尾，再按需搜索到目标字段。直接切片复用调用者已有的整块输入，不承担流式读取器的缓冲复制和位置追踪。末列用例从左向右扫描，没有从行尾反向搜索。仅测单列，不能推断多列随机访问的成本。
+在仓库根目录运行 `python3 tools/plot.py`。HXS 可指定 HelixLang 可执行文件路径。

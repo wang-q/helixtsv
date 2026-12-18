@@ -1,4 +1,5 @@
 """Render benchmark tables with HelixLang."""
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -33,8 +34,9 @@ def draw(name, title, data):
     for x, color, key in [(529, "8296ad", "memchr2"), (664, "008577", "自动选择")]:
         rect(x, 334, 16, 11, color)
         label(x+24, 333, key)
-    unit = 120
-    for tick in range(5):
+    ceiling = math.ceil(max(max(a, b) for _, a, b in native + wasm))
+    unit = 480 / ceiling
+    for tick in range(ceiling + 1):
         x = 170 + tick*unit
         rect(x, 39, 1, 268, "dce5ed")
         label(x-4, 17, tick, 14)
@@ -43,7 +45,7 @@ def draw(name, title, data):
         y = 273 - 67*i
         label(22, y-5, key)
         for offset, rate, ink in [(2, base, "8296ad"), (-17, auto, "008577")]:
-            assert 0 < rate <= 4
+            assert 0 < rate <= ceiling
             rect(170, y+offset, rate*unit, 15, ink)
             label(178+rate*unit, y+offset+2, f"{rate:.3f}", 14)
         label(718, y-5, f"{auto/base:.2f}×", 17, "00665d")

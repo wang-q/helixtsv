@@ -7,37 +7,39 @@
 <text x="688" y="-333" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">自动选择</text>
 <rect x="170" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
 <text x="166" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">0</text>
-<rect x="290" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
-<text x="286" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1</text>
-<rect x="410" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
-<text x="406" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2</text>
-<rect x="530" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
-<text x="526" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3</text>
+<rect x="266" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="262" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1</text>
+<rect x="362" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="358" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2</text>
+<rect x="458" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="454" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3</text>
+<rect x="554" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
+<text x="550" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">4</text>
 <rect x="650" y="-307" width="1" height="268" rx="0" fill="#dce5ed"/>
-<text x="646" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">4</text>
+<text x="646" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">5</text>
 <text x="720" y="-17" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">GiB/s</text>
 <text x="22" y="-268" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">基础 · 5 列</text>
-<rect x="170" y="-290" width="198.36" height="15" rx="0" fill="#8296ad"/>
-<text x="376.36" y="-277" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.653</text>
-<rect x="170" y="-271" width="198.48" height="15" rx="0" fill="#008577"/>
-<text x="376.48" y="-258" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.654</text>
+<rect x="170" y="-290" width="122.11" height="15" rx="0" fill="#8296ad"/>
+<text x="300.11" y="-277" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.272</text>
+<rect x="170" y="-271" width="122.59" height="15" rx="0" fill="#008577"/>
+<text x="300.59" y="-258" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.277</text>
 <text x="718" y="-268" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.00×</text>
 <text x="22" y="-201" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">基础 · 50 列</text>
-<rect x="170" y="-223" width="236.52" height="15" rx="0" fill="#8296ad"/>
-<text x="414.52" y="-210" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.971</text>
-<rect x="170" y="-204" width="236.28" height="15" rx="0" fill="#008577"/>
-<text x="414.28" y="-191" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.969</text>
+<rect x="170" y="-223" width="176.64" height="15" rx="0" fill="#8296ad"/>
+<text x="354.64" y="-210" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.840</text>
+<rect x="170" y="-204" width="176.64" height="15" rx="0" fill="#008577"/>
+<text x="354.64" y="-191" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.840</text>
 <text x="718" y="-201" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.00×</text>
 <text x="22" y="-134" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">SIMD128 · 5 列</text>
-<rect x="170" y="-156" width="205.08" height="15" rx="0" fill="#8296ad"/>
-<text x="383.08" y="-143" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.709</text>
-<rect x="170" y="-137" width="294.12" height="15" rx="0" fill="#008577"/>
-<text x="472.12" y="-124" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">2.451</text>
-<text x="718" y="-134" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.43×</text>
+<rect x="170" y="-156" width="126.82" height="15" rx="0" fill="#8296ad"/>
+<text x="304.82" y="-143" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.321</text>
+<rect x="170" y="-137" width="158.3" height="15" rx="0" fill="#008577"/>
+<text x="336.3" y="-124" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.649</text>
+<text x="718" y="-134" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.25×</text>
 <text x="22" y="-67" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="15" fill="#243950" text-anchor="start">SIMD128 · 50 列</text>
-<rect x="170" y="-89" width="223.56" height="15" rx="0" fill="#8296ad"/>
-<text x="401.56" y="-76" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.863</text>
-<rect x="170" y="-70" width="428.52" height="15" rx="0" fill="#008577"/>
-<text x="606.52" y="-57" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3.571</text>
-<text x="718" y="-67" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.92×</text>
+<rect x="170" y="-89" width="175.58" height="15" rx="0" fill="#8296ad"/>
+<text x="353.58" y="-76" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">1.829</text>
+<rect x="170" y="-70" width="324.96" height="15" rx="0" fill="#008577"/>
+<text x="502.96" y="-57" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="14" fill="#243950" text-anchor="start">3.385</text>
+<text x="718" y="-67" font-family="Noto Sans SC, Source Han Sans SC, PingFang SC, Segoe UI, sans-serif" font-size="17" fill="#00665d" text-anchor="start">1.85×</text>
 </svg>
