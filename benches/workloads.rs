@@ -100,6 +100,10 @@ fn chunks(data: &[u8], count: usize) -> Vec<usize> {
 }
 
 fn main() {
+    if let Some(path) = std::env::var_os("DIAMONDS_DATA") {
+        host(&std::fs::read(path).unwrap());
+        return;
+    }
     if let Some(path) = std::env::var_os("GFF_DATA") {
         biology(path);
     }
@@ -245,4 +249,102 @@ fn mapped(data: &[u8]) {
             result
         }
     });
+}
+
+fn partition(data: &[u8], n: usize) -> Vec<&[u8]> {
+    assert!(n > 0);
+    let mut result = Vec::new();
+    let mut start = 0;
+    for i in 1..n {
+        let at = data.len() / n * i;
+        if at <= start {
+            continue;
+        }
+        let end = if data[at - 1] == 10 {
+            at
+        } else if let Some(k) = memchr::memchr(10, &data[at..]) {
+            at + k + 1
+        } else {
+            break;
+        };
+        result.push(&data[start..end]);
+        start = end;
+    }
+    if start < data.len() {
+        result.push(&data[start..]);
+    }
+    result
+}
+
+fn prices(data: &[u8], threshold: u64) -> (u64, Vec<u8>) {
+    let mut sum = 0;
+    let mut out = Vec::new();
+    TsvReader::new(data)
+        .for_each_row(9, |r| {
+            let price = std::str::from_utf8(r.get_bytes(7).unwrap())
+                .unwrap()
+                .parse::<u64>()
+                .unwrap();
+            sum += price;
+            if price >= threshold {
+                out.extend_from_slice(r.as_line());
+                out.push(10);
+            }
+            Ok(())
+        })
+        .unwrap();
+    (sum, out)
+}
+
+fn host(data: &[u8]) {
+    for sample in [
+        b"".as_slice(),
+        b"\nabc\r\n012345678901234567890123456789\nz",
+        data,
+    ] {
+        for n in [1, 2, 4, 16] {
+            let parts = partition(sample, n);
+            assert!(parts.len() <= n && parts.iter().all(|p| !p.is_empty()));
+            assert!(parts.iter().rev().skip(1).all(|p| p.ends_with(b"\n")));
+            assert_eq!(parts.concat(), sample);
+        }
+    }
+    let body = &data[memchr::memchr(10, data).unwrap() + 1..];
+    let mut rowset = body.to_vec();
+    if !rowset.ends_with(b"\n") {
+        rowset.push(10);
+    }
+    for copies in [1, 8] {
+        let bytes = rowset.repeat(copies);
+        for threshold in [u64::MAX, 15000, 0] {
+            let expected = prices(&bytes, threshold);
+            println!(
+                "input {} output {} sum {}",
+                bytes.len(),
+                expected.1.len(),
+                expected.0
+            );
+            for n in [1, 2, 4] {
+                measure(&format!("host {copies} {threshold} {n}"), &expected, || {
+                    if n == 1 {
+                        return prices(&bytes, threshold);
+                    }
+                    std::thread::scope(|s| {
+                        let jobs: Vec<_> = partition(&bytes, n)
+                            .into_iter()
+                            .map(|part| s.spawn(move || prices(part, threshold)))
+                            .collect();
+                        let pieces: Vec<_> = jobs.into_iter().map(|j| j.join().unwrap()).collect();
+                        let mut out = Vec::with_capacity(pieces.iter().map(|p| p.1.len()).sum());
+                        let mut total = 0;
+                        for (sum, bytes) in pieces {
+                            total += sum;
+                            out.extend(bytes);
+                        }
+                        (total, out)
+                    })
+                });
+            }
+        }
+    }
 }
