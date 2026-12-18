@@ -157,3 +157,32 @@ fn buffered_prefix_before_limit_error() {
     assert_eq!(buf, b"long\n");
     assert_eq!(r.position(), (11, 4));
 }
+
+#[test]
+fn exact_limit_after_batched_lines() {
+    for cap in [1, 4, 8, 16, 64] {
+        for target in 1..=16 {
+            let mut r = TsvReader::with_capacity(&b"\n\na\n1234\r\n12345\n"[..], cap);
+            r.set_max_line_len(Some(4));
+            let mut buf = vec![];
+            let mut got = vec![];
+            loop {
+                let result = r.read_chunk(&mut buf, target);
+                got.extend_from_slice(&buf);
+                match result {
+                    Err(e) => {
+                        assert_eq!(e.kind(), ErrorKind::InvalidData);
+                        break;
+                    }
+                    Ok(n) => assert!(n > 0),
+                }
+            }
+            assert_eq!(got, b"\n\na\n1234\r\n");
+            assert_eq!(r.position(), (10, 4));
+            r.set_max_line_len(Some(5));
+            assert_eq!(r.read_chunk(&mut buf, target).unwrap(), 6);
+            assert_eq!(buf, b"12345\n");
+            assert_eq!(r.position(), (16, 5));
+        }
+    }
+}

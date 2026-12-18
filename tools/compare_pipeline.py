@@ -1,6 +1,7 @@
 """Interleave the historical prototype and the current chunk API on diamonds."""
 from pathlib import Path
 import subprocess as sp
+import shutil
 import tempfile
 import sys
 import time
@@ -27,6 +28,18 @@ with tempfile.TemporaryDirectory(dir=".") as tmp:
         '[dependencies]\nhelixtsv={path=".."}\n')
     sp.run(["cargo", "build", "--release", "--offline", "--target-dir", root,
             "--manifest-path", root / "Cargo.toml"], check=True)
+    baseline = root / "baseline"
+    shutil.copytree("src", baseline / "src")
+    shutil.copy("README.md", baseline)
+    shutil.copy("Cargo.toml", baseline)
+    (baseline / "src/reader.rs").write_bytes(
+        sp.check_output(["git", "show", "e1c8edb:src/reader.rs"]))
+    manifest = root / "Cargo.toml"
+    manifest.write_text(manifest.read_text().replace('path=".."', 'path="baseline"'))
+    (bins / "previous.rs").write_text(current)
+    sp.run(["cargo", "build", "--release", "--offline", "--bin", "previous",
+            "--target-dir", root, "--manifest-path", manifest], check=True)
+    sources["previous"] = current
     src = root / "data"
     src.write_bytes((b"\n".join(rows) + b"\n") * 16)
     for price in (15000, 0):
