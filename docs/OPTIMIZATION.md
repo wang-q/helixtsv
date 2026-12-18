@@ -82,3 +82,20 @@ HelixTSV 的整行回调和单行表头可共享一次 LF 搜索。保留现有�
 同机分别构建 0a5c9f0 和新实现，执行 `cargo bench --locked --bench strategies -- line_0 --quick`。
 每组 2000 行，5 列耗时从 13.094 降至 12.617 微秒，100 列从 79.796 降至 47.118 微秒。
 这是探索性采样，窄表差异较小，不替换完整基准。
+
+## 复制端点与失败恢复
+
+旧测试把预分配的 Vec 当作通用写入端。这个结果不能外推到文件和管道。
+以下源码给出三种可分开验证的方案。
+
+| 参考实现 | 决策条件 | HelixTSV 的取舍 |
+| --- | --- | --- |
+| [Rust 用户态复制](https://doc.rust-lang.org/stable/src/alloc/io/copy/generic.rs.html) | 选中 Vec 写端特化时直接调用输入的 read_to_end | 保留 append_remainder_to，用预留容量的 Vec 与标准库同场对照 |
+| [Go io.copyBuffer](https://go.dev/src/io/io.go) | 优先使用源端 WriteTo 或目标端 ReadFrom | 当前 Read 和 Write 约束没有对应能力，避免引入新的公开 trait |
+| [Rust Linux 文件复制](https://doc.rust-lang.org/src/std/sys/io/kernel_copy/linux.rs.html) | 只对可识别的标准库端点使用内核传输 | 自定义解压流不能绕过 Read。通用写端继续按确认字节数消费 |
+| [GNU cat](https://github.com/coreutils/coreutils/blob/master/src/cat.c) | 普通文件、管道、格式变换分别选路径，失败时检查已传输进度 | 宿主知道端点类型。处理过表头后必须先交付预读尾部 |
+| [Python shutil](https://docs.python.org/3/library/shutil.html#platform-dependent-efficient-copy-operations) | 快速复制失败且尚未写入时才从头回退 | 有部分输出后禁止从头重放 |
+
+先验证 Vec 场景。固定输入和预留容量，计时前核对长度、计时后核对输出，比较标准库、通用循环和直接追加。
+标准库作为纯传输基线，不负责维护 TSV 位置。此比较不包含表头、磁盘及管道。
+文件与管道要分别比较完整命令，检查输出字节和失败位置，不能用 Vec 的排名决定分块大小。

@@ -107,5 +107,29 @@ fn compare(c: &mut Criterion) {
         }
     }
 }
-criterion_group!(benches, compare);
+fn copy_to_vec(c: &mut Criterion) {
+    let data: Vec<u8> = (0..8 * 1024 * 1024).map(|i| (i % 251) as u8).collect();
+    let mut group = c.benchmark_group("copy_to_vec");
+    group.throughput(Throughput::Bytes(data.len() as u64));
+    for method in ["std", "stream", "append"] {
+        let mut out = Vec::with_capacity(data.len());
+        let mut run = || {
+            out.clear();
+            let mut input = black_box(data.as_slice());
+            let n = match method {
+                "std" => std::io::copy(&mut input, &mut out),
+                "stream" => TsvReader::new(input).copy_remainder_to(&mut out),
+                "append" => TsvReader::new(input).append_remainder_to(&mut out),
+                _ => unreachable!(),
+            }
+            .unwrap();
+            black_box(&out);
+            n
+        };
+        assert_eq!(run(), data.len() as u64);
+        group.bench_function(method, |b| b.iter(&mut run));
+        assert_eq!(out, data);
+    }
+}
+criterion_group!(benches, compare, copy_to_vec);
 criterion_main!(benches);
