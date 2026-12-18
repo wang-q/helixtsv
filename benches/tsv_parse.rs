@@ -90,10 +90,7 @@ fn run_benchmarks(
                 .from_reader(data.as_bytes());
 
             let mut record = simd_csv::ByteRecord::new();
-            while let Ok(has_more) = rdr.read_byte_record(&mut record) {
-                if !has_more {
-                    break;
-                }
+            while rdr.read_byte_record(&mut record).unwrap() {
                 black_box(&record);
             }
         })
@@ -279,8 +276,7 @@ fn run_benchmarks(
                 black_box(field);
                 last_pos = pos + 1;
             }
-            let field = unsafe { bytes.get_unchecked(last_pos..) };
-            black_box(field);
+            assert_eq!(last_pos, bytes.len());
         })
     });
 
@@ -311,7 +307,7 @@ fn run_benchmarks(
 
                 // Find last newline to know where to stop processing
                 // We process up to the last complete record.
-                let mut valid_end = end;
+                let mut valid_end = 0;
                 // Reverse search for \n
                 let mut i = end;
                 while i > 0 {
@@ -322,14 +318,7 @@ fn run_benchmarks(
                     }
                 }
 
-                // If no newline found, we need a bigger buffer or just keep extending.
-                // For this benchmark, data is simple, so valid_end is likely found unless chunk is tiny.
-                if valid_end == 0 && read_len > 0 {
-                    // Pathological case: line larger than buffer.
-                    // In real impl, grow buffer. Here, just panic or skip.
-                    break;
-                }
-
+                assert!(valid_end > 0, "fixture row exceeds chunk size");
                 let process_buf = &active_buf[..valid_end];
                 let iter = memchr::memchr2_iter(b'\t', b'\n', process_buf);
                 let mut last_pos = 0;
@@ -338,8 +327,7 @@ fn run_benchmarks(
                     black_box(field);
                     last_pos = pos + 1;
                 }
-                let field = unsafe { process_buf.get_unchecked(last_pos..) };
-                black_box(field);
+                assert_eq!(last_pos, process_buf.len());
 
                 // Move leftover to start
                 leftover_len = end - valid_end;

@@ -49,7 +49,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                 let mut reader = TsvReader::new(cursor);
                 let mut count = 0;
 
-                while let Ok(Some(row)) = reader.next_row_memchr2(b'\t') {
+                while let Some(row) = reader.next_row_memchr2(b'\t').unwrap() {
                     for i in 1..=row.ends.len() {
                         if let Some(field) = row.get_bytes(i) {
                             std::hint::black_box(field);
@@ -58,7 +58,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                     count += 1;
                 }
 
-                std::hint::black_box(count);
+                assert_eq!(count, rows);
             });
         });
 
@@ -72,7 +72,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                     let mut count = 0;
 
                     unsafe {
-                        while let Ok(Some(row)) = reader.next_row_sse2_internal(b'\t') {
+                        while let Some(row) = reader.next_row_sse2_internal(b'\t').unwrap() {
                             for i in 1..=row.ends.len() {
                                 if let Some(field) = row.get_bytes(i) {
                                     std::hint::black_box(field);
@@ -82,7 +82,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                         }
                     }
 
-                    std::hint::black_box(count);
+                    assert_eq!(count, rows);
                 });
             });
         }
@@ -97,7 +97,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                     let mut count = 0;
 
                     unsafe {
-                        while let Ok(Some(row)) = reader.next_row_neon_internal(b'\t') {
+                        while let Some(row) = reader.next_row_neon_internal(b'\t').unwrap() {
                             for i in 1..=row.ends.len() {
                                 if let Some(field) = row.get_bytes(i) {
                                     std::hint::black_box(field);
@@ -107,7 +107,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                         }
                     }
 
-                    std::hint::black_box(count);
+                    assert_eq!(count, rows);
                 });
             });
         }
@@ -119,7 +119,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                 let mut reader = TsvReader::new(cursor);
                 let mut count = 0;
 
-                while let Ok(Some(row)) = reader.next_row(b'\t') {
+                while let Some(row) = reader.next_row(b'\t').unwrap() {
                     for i in 1..=row.ends.len() {
                         if let Some(field) = row.get_bytes(i) {
                             std::hint::black_box(field);
@@ -128,7 +128,7 @@ fn benchmark_simd_compare(c: &mut Criterion) {
                     count += 1;
                 }
 
-                std::hint::black_box(count);
+                assert_eq!(count, rows);
             });
         });
     }
@@ -174,7 +174,7 @@ fn benchmark_reader_methods(c: &mut Criterion) {
                         })
                         .unwrap();
 
-                    std::hint::black_box(count);
+                    assert_eq!(count, rows);
                 });
             },
         );
@@ -200,7 +200,7 @@ fn benchmark_reader_methods(c: &mut Criterion) {
                         })
                         .unwrap();
 
-                    std::hint::black_box(count);
+                    assert_eq!(count, rows);
                 });
             },
         );
@@ -223,7 +223,7 @@ fn benchmark_reader_methods(c: &mut Criterion) {
                         })
                         .unwrap();
 
-                    std::hint::black_box(count);
+                    assert_eq!(count, rows);
                 });
             },
         );
@@ -260,11 +260,11 @@ fn benchmark_allocation_overhead(c: &mut Criterion) {
                     let mut reader = TsvReader::new(cursor);
                     let mut count = 0;
 
-                    while let Ok(Some(_row)) = reader.next_row(b'\t') {
+                    while let Some(_row) = reader.next_row(b'\t').unwrap() {
                         count += 1;
                     }
 
-                    std::hint::black_box(count);
+                    assert_eq!(count, rows);
                 });
             },
         );
@@ -280,11 +280,11 @@ fn benchmark_allocation_overhead(c: &mut Criterion) {
                     let mut reader = TsvReader::new(cursor);
                     let mut count = 0;
 
-                    while let Ok(Some(_row)) = reader.next_row(0xFF) {
+                    while let Some(_row) = reader.next_row(0xFF).unwrap() {
                         count += 1;
                     }
 
-                    std::hint::black_box(count);
+                    assert_eq!(count, rows);
                 });
             },
         );
@@ -306,7 +306,7 @@ fn benchmark_allocation_overhead(c: &mut Criterion) {
                         })
                         .unwrap();
 
-                    std::hint::black_box(count);
+                    assert_eq!(count, rows);
                 });
             },
         );
