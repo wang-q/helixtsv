@@ -140,3 +140,20 @@ fn differential_chunks() {
         assert_eq!(split_chunks(&bytes, case % 37).concat(), bytes);
     }
 }
+
+#[test]
+fn buffered_prefix_before_limit_error() {
+    let mut r = TsvReader::new(&b"a\nb\r\n\nlong\nend"[..]);
+    r.set_max_line_len(Some(1));
+    let mut buf = Vec::new();
+    assert_eq!(
+        r.read_chunk(&mut buf, 100).unwrap_err().kind(),
+        ErrorKind::InvalidData
+    );
+    assert_eq!(buf, b"a\nb\r\n\n");
+    assert_eq!(r.position(), (6, 3));
+    r.set_max_line_len(None);
+    assert_eq!(r.read_chunk(&mut buf, 1).unwrap(), 5);
+    assert_eq!(buf, b"long\n");
+    assert_eq!(r.position(), (11, 4));
+}
