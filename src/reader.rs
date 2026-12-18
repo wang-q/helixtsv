@@ -1493,3 +1493,62 @@ mod x86_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod performance {
+    use super::*;
+    use std::hint::black_box;
+
+    #[test]
+    #[ignore = "manual capacity and timing experiment"]
+    fn reader_costs() {
+        for byte in *b"x\t" {
+            let mut input = vec![byte; 1 << 20];
+            input.extend_from_slice(b"\ns\n");
+            let mut r = TsvReader::new(input.as_slice());
+            r.next_row(9).unwrap().unwrap();
+            assert_eq!(r.next_row(9).unwrap().unwrap().as_line(), b"s");
+            println!(
+                "byte={byte} buffer={} offsets={}",
+                r.buf.capacity(),
+                r.seps.unwrap().capacity() * std::mem::size_of::<usize>()
+            );
+        }
+        for width in [1, 4, 16] {
+            let masks: Vec<u16> = (0..65536)
+                .map(|i| {
+                    (0..16)
+                        .filter(|j| (16 * i + j) % width == 0)
+                        .fold(0, |m, j| m | (1 << j))
+                })
+                .collect();
+            for batch in [false, true] {
+                let mut out = Vec::with_capacity(1 << 20);
+                let mut samples = Vec::new();
+                for _ in 0..15 {
+                    out.clear();
+                    let t = std::time::Instant::now();
+                    for (i, &m) in black_box(&masks).iter().enumerate() {
+                        let mut mask = m;
+                        if batch {
+                            while mask.count_ones() >= 4 {
+                                for _ in 0..4 {
+                                    out.push(i * 16 + mask.trailing_zeros() as usize);
+                                    mask &= mask - 1;
+                                }
+                            }
+                        }
+                        while mask != 0 {
+                            out.push(i * 16 + mask.trailing_zeros() as usize);
+                            mask &= mask - 1;
+                        }
+                    }
+                    samples.push(t.elapsed());
+                    assert!(out.iter().copied().eq((0..1 << 20).step_by(width)));
+                }
+                samples.sort();
+                println!("spacing={width} batch={batch} {:?}", samples[7]);
+            }
+        }
+    }
+}

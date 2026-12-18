@@ -71,3 +71,11 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 默认使用 SSE2。依赖方可用 features = ["avx2"] 启用运行时选择，创建读取器时检测一次，缺少 AVX2 时继续用 SSE2。AVX2 入口覆盖整个扫描循环，每次加载 32 字节，其余字节逐个检查。通用发行包不设置全局 target-cpu=native 或 +avx2。TVA 接入后建议用 select、filter 和 stats 的代表性文件对比整条命令，分别检查窄表、宽表以及压缩输入。
 
 流式读取器拒绝 CR 和 LF 作为字段分隔符，返回 InvalidInput 且不消费输入。Header::column_names() 返回只读列名。需要更换列名时重新构造 Header。
+
+## 少量取列与内存
+
+宽表只取靠前的列时，可在 for_each_line 回调内用
+`line.split(|&b| b == b'\t').nth(2)` 取第三列。多列随机访问或取靠后的列时，
+优先用 next_row 建立索引。[取列实验](BENCHMARKS.md)测量了 memchr_iter 版本。
+读取器复用长行的字节和字段偏移容量。处理不可信输入时可预先设置行长上限，
+上限按原始内容字节计算，字段索引另占内存。
