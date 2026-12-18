@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           mkdir -p target/criterion
           { git rev-parse HEAD; rustc -Vv; lscpu; } > target/criterion/environment.txt
@@ -25,7 +25,7 @@ jobs:
   neon:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           test "$(uname -m)" = arm64
           rustc -Vv

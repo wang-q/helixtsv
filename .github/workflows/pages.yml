@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: github-pages
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           RUSTDOCFLAGS="-D warnings" cargo doc --locked --all-features --no-deps
           echo '<meta http-equiv="refresh" content="0;url=helixtsv/">' >target/doc/index.html
