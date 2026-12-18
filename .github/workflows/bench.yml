@@ -16,7 +16,7 @@ jobs:
           { git rev-parse HEAD; rustc -Vv; lscpu; } > target/criterion/environment.txt
           cargo bench --locked --bench tsv_reader -- --quick | tee target/criterion/results.txt
         shell: bash
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: reader-${{ github.sha }}
           path: |
