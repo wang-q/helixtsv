@@ -2,14 +2,24 @@
 
 ## Unreleased - ReleaseDate
 
-- Stop header detection at data, count physical blank lines and restore input on header errors.
-- Reset hash comment detection for each file while preserving the first header.
-- Match column names by exact bytes with Header::column_number_bytes.
-- Align legacy callback consumption with for_each_line.
-- Add split_chunks and TsvReader::read_chunk for record-aligned input.
-- Add TsvReader::append_remainder_to for direct, resumable vector output.
-- Scan whole lines and headers without building a field index for binary data.
-- Resume raw copies after partial writes without dropping or duplicating bytes.
+### Added
+
+- Split in-memory TSV into borrowed slices with `split_chunks`, or stream complete records into a reusable buffer with `TsvReader::read_chunk`. Both preserve original line endings and a final unterminated record.
+- Append unread bytes directly to an existing vector with `TsvReader::append_remainder_to`. If a read fails, the bytes already appended stay in the vector and the next call resumes where it stopped.
+- Look up columns by exact bytes with `Header::column_number_bytes`, including names that contain invalid UTF-8.
+
+### Fixed
+
+- Preserve lines beginning with `#` once data starts. In both hash modes, `HeaderHandler` now detects leading comments independently for each file while retaining the first file's header.
+- Align blank-line handling across header readers, including a lone carriage return at EOF. Restore the input and reader position if a multi-line header read fails.
+- Keep distinct column names separate even when lossy UTF-8 conversion would display them identically.
+- Resume `copy_remainder_to` at the first unwritten byte after a partial write and an error.
+- Make `for_each_line_legacy` consume the current line on callback failure, matching `for_each_line`.
+
+### Performance
+
+- Scan whole lines and headers without building a field index, including on binary input.
+- Copy batches of complete records in `read_chunk` while respecting configured line limits.
 
 ## 0.2.0 - 2026-12-18
 
