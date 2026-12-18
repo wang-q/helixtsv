@@ -39,3 +39,7 @@ crate-type = ["cdylib"]
 [[bench]]
 name = "strategies"
 harness = false
+
+[[bench]]
+name = "workloads"
+harness = false
