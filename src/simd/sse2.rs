@@ -1,12 +1,6 @@
 //! SSE2-accelerated TSV parser for x86_64 architectures.
 //!
-//! This module provides a high-performance SIMD searcher that can find
-//! tab, newline, and carriage return characters in a single pass.
-//!
-//! # Performance
-//!
-//! Benchmarks show this implementation achieves ~6.5 GiB/s throughput,
-//! which is ~670% faster than the standard two-pass approach.
+//! Compare the delimiter and LF in each vector. The reader handles CR before LF.
 
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::{

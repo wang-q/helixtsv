@@ -30,6 +30,8 @@ HelixTSV 从实现 `std::io::Read` 的输入流读取字节。文件、内存切
 | HashLines | 以 # 开头的注释行 | 无 |
 | HashLines1 | 以 # 开头的注释行 | 注释之后的列名行 |
 
+两种模式都跳过开头的空行。HashLines 还跳过注释之间及之后的空行。HashLines1 遇到第一条注释后，紧随注释段的空行就是列名行。此时 has_column_names() 为 true，column_count() 为 Some(0)。普通数据中的空行仍有一个空字段。
+
 例如输入依次为 `#run 7`、`gene\tdepth`、`ABC\t12`。选 HashLines 时，下一条记录为 gene 和 depth。选 HashLines1 时，下一条记录为 ABC 和 12。没有注释、首行非空时，HashLines1 直接把首行当作列名。LinesN(0) 返回 None 并保留全部输入，短文件可能只返回部分表头。
 
 使用逐行接口 `HeaderHandler::process_first_line` 时，空行作为数据返回，不占用 LinesN 的名额。例如输入为空行、A、B，LinesN(2) 会收集 A 和 B。若要取前两条物理行（空行和 A），用 `TsvReader::read_header_mode`。

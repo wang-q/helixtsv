@@ -5,7 +5,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 failed = False
-for path in [Path("README.md"), *Path("docs").rglob("*.md")]:
+for path in [Path("README.md"), Path("tools/README.md"), *Path("docs").rglob("*.md")]:
     for number, line in enumerate(path.read_text().splitlines(), 1):
         for link in re.findall(r'\]\(([^\s)]+)', line):
             url = urlsplit(link)

@@ -201,3 +201,22 @@ fn raw_copy_retries_interrupted_io_and_retains_unwritten_bytes() {
     assert_eq!(r.copy_remainder_to(&mut out).unwrap(), 0);
     assert_eq!(out, b"abc");
 }
+
+#[test]
+fn blank_after_comment_depends_on_header_mode() {
+    use helixtsv::{header::Header, HeaderMode};
+    let data = b"\r\n#note\r\n\r\nname\n";
+    for cap in 1..=data.len() {
+        for mode in [HeaderMode::HashLines, HeaderMode::HashLines1] {
+            let mut reader = TsvReader::with_capacity(data.as_slice(), cap);
+            let info = reader.read_header_mode(mode).unwrap().unwrap();
+            assert_eq!(info.lines(), &[b"#note".to_vec()]);
+            let header = Header::from_info(info, '\t');
+            let named = matches!(mode, HeaderMode::HashLines1);
+            assert_eq!(header.has_column_names(), named);
+            assert_eq!(header.column_count(), named.then_some(0));
+            assert_eq!(reader.position(), (11, 3));
+            assert_eq!(reader.next_row(9).unwrap().unwrap().as_line(), b"name");
+        }
+    }
+}

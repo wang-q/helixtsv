@@ -63,11 +63,11 @@ use std::io::{self, Write};
 pub enum HeaderMode {
     /// Use the first line as header (default), even if empty.
     FirstLine,
-    /// Use exactly N lines as header (including empty lines).
+    /// Read up to N physical lines with TsvReader, including empty lines.
     LinesN(usize),
-    /// Use consecutive hash lines (starting with '#') as header.
+    /// TsvReader collects hash-prefixed lines and skips blank lines.
     HashLines,
-    /// Use consecutive hash lines plus the next line as header (for extracting column names).
+    /// Skip leading blanks, collect comments, then take the next line as column names.
     HashLines1,
 }
 

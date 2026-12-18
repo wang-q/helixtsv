@@ -104,9 +104,9 @@ impl<R: Read> TsvReader<R> {
     ///
     /// # Modes
     /// - `FirstLine`: First line is the header (even if empty)
-    /// - `LinesN(n)`: First n lines are the header (including empty lines)
-    /// - `HashLines`: Consecutive '#' lines (no column names)
-    /// - `HashLines1`: Consecutive '#' lines + next line (column names)
+    /// - `LinesN(n)`: Up to n physical lines, including empty lines
+    /// - `HashLines`: Collect comments and skip blanks until the first data line
+    /// - `HashLines1`: Skip leading blanks, then collect comments and one names line
     pub fn read_header_mode(&mut self, mode: HeaderMode) -> io::Result<Option<HeaderInfo>> {
         let mut lines = Vec::new();
         let mut column_names_line = None;
@@ -291,7 +291,7 @@ impl<R: Read> TsvReader<R> {
         }
     }
 
-    /// Internal implementation using memchr2 (fallback for non-SIMD platforms).
+    /// Read with memchr2 using the same delimiter and position rules as [Self::next_row].
     #[allow(dead_code)]
     pub fn next_row_memchr2(&mut self, delimiter: u8) -> io::Result<Option<TsvRow<'_, '_>>> {
         Self::validate_delimiter(delimiter)?;

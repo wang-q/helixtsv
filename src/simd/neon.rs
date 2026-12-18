@@ -1,12 +1,6 @@
 //! NEON-accelerated TSV parser for aarch64 architectures.
 //!
-//! This module provides a high-performance SIMD searcher that can find
-//! tab, newline, and carriage return characters in a single pass.
-//!
-//! # Performance
-//!
-//! Benchmarks show this implementation achieves similar throughput to SSE2,
-//! providing significant performance improvement over standard two-pass approach.
+//! Compare the delimiter and LF in each vector. The reader handles CR before LF.
 
 #[cfg(target_arch = "aarch64")]
 use core::arch::aarch64::{

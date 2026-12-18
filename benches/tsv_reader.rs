@@ -219,7 +219,7 @@ fn benchmark_allocation_overhead(c: &mut Criterion) {
             },
         );
 
-        // next_row with 0xFF (impossible byte) - allocates small ends array
+        // next_row with 0xFF (absent from this generated dataset) - allocates small ends array
         // This simulates line-only reading without field tracking
         group.bench_with_input(
             BenchmarkId::new("without_ends_alloc", &bench_id),
