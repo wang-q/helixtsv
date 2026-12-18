@@ -186,3 +186,38 @@ fn exact_limit_after_batched_lines() {
         }
     }
 }
+
+#[test]
+fn switch_between_header_chunks_rows_and_raw_output() {
+    let input = b"id\tvalue\r\n\n1\t\xff\r\n2\t\n3\tq\r\n4\ttail";
+    for capacity in 1..=input.len() + 1 {
+        for auto in [true, false] {
+            let mut reader = TsvReader::with_capacity(input.as_slice(), capacity);
+            assert_eq!(reader.read_header().unwrap().unwrap(), b"id\tvalue");
+            assert_eq!(reader.position(), (10, 1));
+            let mut buf = Vec::new();
+            assert_eq!(reader.read_chunk(&mut buf, 2).unwrap(), 6);
+            assert_eq!(buf, b"\n1\t\xff\r\n");
+            assert_eq!(reader.position(), (16, 3));
+            let row = if auto {
+                reader.next_row(9)
+            } else {
+                reader.next_row_memchr2(9)
+            }
+            .unwrap()
+            .unwrap();
+            assert_eq!(row.as_line(), b"2\t");
+            assert_eq!(row.field_count(), 2);
+            assert_eq!(reader.position(), (19, 4));
+            assert_eq!(reader.read_chunk(&mut buf, 5).unwrap(), 5);
+            assert_eq!(buf, b"3\tq\r\n");
+            assert_eq!(reader.position(), (24, 5));
+            let mut tail = Vec::new();
+            assert_eq!(reader.copy_remainder_to(&mut tail).unwrap(), 6);
+            assert_eq!(tail, b"4\ttail");
+            assert_eq!(reader.position(), (input.len() as u64, 5));
+            assert_eq!(reader.read_chunk(&mut buf, 1).unwrap(), 0);
+            assert!(reader.next_row(9).unwrap().is_none());
+        }
+    }
+}
