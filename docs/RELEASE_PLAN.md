@@ -42,3 +42,5 @@
 P2 和 P3 已实现。tests/position.rs 检查两个后端、跨块 CRLF、超限重试、表头、末行、原样复制和旧分行接口。
 
 P4 的 24 项实测见 [读取策略对照](BENCHMARKS.md#p4-读取策略对照)。保留内存切片实验作为对照，先不增加第二套读取 API。选择性访问先复用整行回调，重复随机访问继续使用行索引。
+
+P5 在 Linux x86_64 上新增 8192 组固定种子差分输入、逐字节中断重试和混合读取检查。Miri 使用 nightly-2026-01-26，因工具链早于 MSRV，仅解释执行时使用 --ignore-rust-version。records 和 position 两个测试集共 9 项通过。覆盖率按 cargo llvm-cov --summary-only 计算，行覆盖率为 97.94%。未执行持续模糊测试。

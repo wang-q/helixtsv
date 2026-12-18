@@ -800,16 +800,11 @@ mod tests {
 
         reader
             .for_each_row(b'\t', |row| {
-                // Collect row content as strings for checking
-                let mut row_data = Vec::new();
-                // TsvRow doesn't expose len directly but we can guess or rely on get_str
-                // Let's just grab known indices
-                if let Some(s) = row.get_str(1) {
-                    row_data.push(s.to_string());
-                }
-                if let Some(s) = row.get_str(2) {
-                    row_data.push(s.to_string());
-                }
+                assert_eq!(row.field_count(), 2);
+                let row_data = vec![
+                    row.get_str(1).unwrap().to_owned(),
+                    row.get_str(2).unwrap().to_owned(),
+                ];
                 rows.push(row_data);
                 Ok(())
             })
@@ -832,13 +827,11 @@ mod tests {
 
         reader
             .for_each_row(b'\t', |row| {
-                let mut row_data = Vec::new();
-                if let Some(s) = row.get_str(1) {
-                    row_data.push(s.to_string());
-                }
-                if let Some(s) = row.get_str(2) {
-                    row_data.push(s.to_string());
-                }
+                assert_eq!(row.field_count(), 2);
+                let row_data = vec![
+                    row.get_str(1).unwrap().to_owned(),
+                    row.get_str(2).unwrap().to_owned(),
+                ];
                 rows.push(row_data);
                 Ok(())
             })
@@ -1117,14 +1110,7 @@ mod tests {
         assert_eq!(header_info.column_names_line, None);
 
         // No data lines should follow
-        let mut records = Vec::new();
-        reader
-            .for_each_line(|rec| {
-                records.push(rec.to_vec());
-                Ok(())
-            })
-            .unwrap();
-        assert_eq!(records.len(), 0);
+        assert!(reader.next_row(9).unwrap().is_none());
     }
 
     #[test]
@@ -1207,25 +1193,14 @@ mod tests {
     #[test]
     fn test_for_each_line_error_propagation_with_failing_reader() {
         // Test that non-Interrupted errors are properly propagated
-        let data = b"header1\theader2\n".to_vec();
-        let reader = FailingReader::new(data, 0);
-        let mut tsv_reader = TsvReader::new(reader);
-
-        let result: std::io::Result<()> = tsv_reader
-            .for_each_line(|_rec| {
-                Err(std::io::Error::new(
-                    std::io::ErrorKind::Interrupted,
-                    "Stop iteration",
-                ))
-            })
-            .or_else(|e| {
-                if e.kind() == std::io::ErrorKind::Interrupted {
-                    Ok(())
-                } else {
-                    Err(e)
-                }
-            });
-
+        let mut reader = TsvReader::new(FailingReader::new(b"first\npartial".to_vec(), 1));
+        let mut got = Vec::new();
+        let result = reader.for_each_line(|line| {
+            got.push(line.to_vec());
+            Ok(())
+        });
+        assert_eq!(got, [b"first".to_vec()]);
+        assert_eq!(reader.position(), (6, 1));
         // Should fail with the simulated error, not Interrupted
         assert!(result.is_err());
         let err = result.unwrap_err();
