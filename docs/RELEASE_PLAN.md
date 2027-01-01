@@ -1,10 +1,10 @@
 # HelixTSV 发布验收
 
-## 0.2.1 候选范围
+## 0.2.1 范围
 
 保留 0.2 系列兼容性。新增向量追加、修复部分写入后的续传，整行与表头读取不再建立字段索引。
 内存分块 split_chunks 和流式 read_chunk 纳入公开接口。验收时检查原始字节、位置、失败重试与并行示例。
-实验结论见[性能实验归档](archive/PERFORMANCE_PLAN.md)。下面的覆盖率与历史基准属于 0.2.0。
+实验结论见[性能实验归档](archive/PERFORMANCE_PLAN.md)。以下基线和覆盖率均为历史快照。
 
 ## 0.2.0 基线
 
@@ -12,7 +12,7 @@
 - [读取器设计](DESIGN.md)和[优化记录](OPTIMIZATION.md)覆盖字段迭代、记录复用、增量扫描和后端选择。
 - [性能基线](BENCHMARKS.md)包含 79 组原生测量、WASM 和单独的 AVX2 成对复测。原生主表早于 AVX2 可选后端。
 - [随机测试](FUZZ.md)独立运行。固定差分测试比较 8192 组输入。Miri 与 AddressSanitizer 的运行范围见随机测试说明。
-- Linux 全功能行覆盖率 96.06%，低于 98% 目标。覆盖率包含手动计时测试，不代表其他平台。ARM64 实机性能未测。
+- Linux 全功能行覆盖率 96.06%（0.2.0 当时快照），低于 98% 目标。覆盖率包含手动计时测试，不代表其他平台。ARM64 实机性能未测。
 
 ## 发布顺序
 
@@ -45,7 +45,7 @@
 Build 使用 OIDC 向 Codecov 上传 main 的 LCOV。首次推送后核对报告对应的提交。
 API 检查在候选提交上执行 `cargo semver-checks --all-features`。正式标签工作流
 只读注册表，若下载延迟导致验证失败，可在注册表可用后重跑原任务。
-本地复核时在对应标签的工作树运行 `python3 tools/release.py v0.2.0 /path/to/helixtsv-0.2.0.crate`，
+本地复核时在对应标签的工作树运行 `python3 tools/release.py v0.2.1 /path/to/helixtsv-0.2.1.crate`，
 脚本成功时输出该版说明。
 
 Reader benchmarks 每周在 Linux 运行 `cargo bench --locked --bench tsv_reader -- --quick`，
@@ -74,7 +74,7 @@ Reader benchmarks 每周在 Linux 运行 `cargo bench --locked --bench tsv_reade
 | 公开 API | 核对单位、零参数、失败后的消费位置与 Rustdoc 示例 |
 | 工具整理 | 删除已替代的分块算法，区分历史原型结果与正式接口复测 |
 
-本轮只验收库和宿主示例，不执行发版操作。
+该轮验收覆盖库和宿主示例，发版操作按上面的发布顺序单独执行。
 
 ### WASM 分块验收
 
@@ -82,10 +82,10 @@ Reader benchmarks 每周在 Linux 运行 `cargo bench --locked --bench tsv_reade
 借用分块、跨缓冲区 CRLF、行长超限后的完整前缀、放宽上限重试及切换单行读取。
 每次核对原始字节和累计位置。断言失败时终止，避免把错误路径计入基准。
 
-## 分块接口合入后的覆盖率
+## 分块接口合入后的覆盖率（历史快照）
 
 Linux x86_64，启用 avx2，未排除实验代码。使用 cargo llvm-cov 分两次运行。
-手工后端对照需要支持 AVX2 的处理器。
+手工后端对照需要支持 AVX2 的处理器。下表是当时提交的记录，复测会因源码和测试变化而不同。
 
 | 测量范围 | 行覆盖率 | 未覆盖行 / 总行 | 函数覆盖率 |
 | --- | ---: | ---: | ---: |

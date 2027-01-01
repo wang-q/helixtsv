@@ -1,12 +1,12 @@
 //! Header detection and handling for TSV data.
 //!
-//! This module provides unified header processing logic for all tva commands.
+//! This module provides shared header detection and column lookup for TSV streams.
 //!
 //! # Architecture
 //!
 //! The module provides three main types for different use cases:
 //!
-//! - [`HeaderConfig`]: Configuration for header detection modes (CLI layer)
+//! - [`HeaderConfig`]: Configuration for header detection modes
 //! - [`HeaderHandler`]: Streaming processor for capturing headers during line-by-line processing
 //! - [`Header`]: Unified header structure with field resolution capabilities
 //!
@@ -101,19 +101,19 @@ impl HeaderConfig {
         self
     }
 
-    /// Sets the mode to LinesN (use exactly N lines as header, including empty lines).
+    /// Sets the mode to LinesN (use up to N lines as header, including empty lines).
     pub fn lines_n(mut self, n: usize) -> Self {
         self.mode = HeaderMode::LinesN(n);
         self
     }
 
-    /// Sets the mode to HashLines (use consecutive '#' lines as header).
+    /// Sets the mode to HashLines (collect leading '#' comments as header, skipping blank lines).
     pub fn hash_lines(mut self) -> Self {
         self.mode = HeaderMode::HashLines;
         self
     }
 
-    /// Sets the mode to HashLines1 (use consecutive '#' lines + next line as header).
+    /// Sets the mode to HashLines1 (skip leading blanks, collect '#' comments, then use the next line as column names).
     pub fn hash_lines1(mut self) -> Self {
         self.mode = HeaderMode::HashLines1;
         self
@@ -654,7 +654,7 @@ mod tests {
 
 /// Unified header structure that combines header metadata with field resolution capabilities.
 ///
-/// This struct serves as the primary header representation for tva commands. It stores:
+/// This struct combines header metadata with column lookup. It stores:
 /// - All header lines (hash comments, LinesN lines, etc.)
 /// - The column names line (for field name resolution)
 /// - A cached index mapping for efficient field lookup
@@ -845,7 +845,7 @@ pub fn write_header<W: Write>(
 
 /// Builds a suffix string from items for appending to column names.
 ///
-/// This is useful for commands like `uniq --equiv` that add extra columns to the header.
+/// This is useful when a caller adds extra columns to the header.
 ///
 /// # Arguments
 /// * `items` - Items to include in the suffix
