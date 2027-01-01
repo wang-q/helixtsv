@@ -56,3 +56,16 @@ fn names_and_index_agree() {
     assert_eq!(h.column_names(), Some(&b"x|y"[..]));
     assert_eq!(h.column_number("y"), Some(2));
 }
+#[test]
+fn replacement_delimiter_tracks_byte_boundaries() {
+    let h = Header::from_column_names(b"a\xffb".to_vec(), '\u{FFFD}');
+    assert_eq!(h.column_count(), Some(1));
+    assert_eq!(h.column_names_list().unwrap(), ["a\u{FFFD}b"]);
+    assert_eq!(h.column_number_bytes(b"a\xffb"), Some(1));
+
+    let h = Header::from_column_names(b"a\xef\xbf\xbdb".to_vec(), '\u{FFFD}');
+    assert_eq!(h.column_count(), Some(2));
+    assert_eq!(h.column_names_list().unwrap(), ["a", "b"]);
+    assert_eq!(h.column_number_bytes(b"a"), Some(1));
+    assert_eq!(h.column_number_bytes(b"b"), Some(2));
+}

@@ -2,6 +2,10 @@
 
 ## Unreleased - ReleaseDate
 
+### Fixed
+
+- Split `Header` column names on the encoded delimiter bytes before lossy display so invalid UTF-8 bytes cannot appear as extra columns.
+
 ## 0.2.1 - 2026-12-18
 
 ### Added

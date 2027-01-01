@@ -700,6 +700,22 @@ pub struct Header {
     index_cache: Option<HashMap<Vec<u8>, usize>>,
 }
 
+/// Split raw column names on the encoded delimiter before any lossy decoding.
+/// An empty names line has zero columns.
+fn for_each_column_name(bytes: &[u8], delimiter: char, mut visit: impl FnMut(&[u8])) {
+    if bytes.is_empty() {
+        return;
+    }
+    let mut storage = [0; 4];
+    let sep = delimiter.encode_utf8(&mut storage).as_bytes();
+    let mut start = 0;
+    for end in memchr::memmem::find_iter(bytes, sep) {
+        visit(&bytes[start..end]);
+        start = end + sep.len();
+    }
+    visit(&bytes[start..]);
+}
+
 impl Header {
     /// Creates a new Header from HeaderInfo.
     ///
@@ -708,23 +724,13 @@ impl Header {
     /// * `delimiter` - Field delimiter character (typically '\t')
     pub fn from_info(info: HeaderInfo, delimiter: char) -> Self {
         let index_cache = info.column_names_line.as_ref().map(|bytes| {
-            if bytes.is_empty() {
-                // Empty column names line means 0 columns
-                HashMap::new()
-            } else {
-                let mut storage = [0; 4];
-                let sep = delimiter.encode_utf8(&mut storage).as_bytes();
-                let mut start = 0;
-                memchr::memmem::find_iter(bytes, sep)
-                    .chain([bytes.len()])
-                    .enumerate()
-                    .map(|(idx, end)| {
-                        let name = bytes[start..end].to_vec();
-                        start = end + sep.len();
-                        (name, idx)
-                    })
-                    .collect()
-            }
+            let mut cache: HashMap<Vec<u8>, usize> = HashMap::new();
+            let mut idx = 0;
+            for_each_column_name(bytes, delimiter, |name| {
+                cache.insert(name.to_vec(), idx);
+                idx += 1;
+            });
+            cache
         });
 
         Self {
@@ -775,19 +781,18 @@ impl Header {
         self.index_cache.as_ref()?.get(name).map(|i| i + 1)
     }
 
-    /// Display names with invalid UTF-8 replaced. Use column_number_bytes for exact lookup.
+    /// Display names with invalid UTF-8 replaced. Names are split on the
+    /// delimiter's encoded bytes before decoding, matching column_number_bytes.
+    /// Use column_number_bytes for exact lookup.
     ///
     /// Returns `None` if no column names are available.
     pub fn column_names_list(&self) -> Option<Vec<String>> {
         self.column_names.as_ref().map(|bytes| {
-            if bytes.is_empty() {
-                Vec::new()
-            } else {
-                String::from_utf8_lossy(bytes)
-                    .split(self.delimiter)
-                    .map(|s| s.to_string())
-                    .collect()
-            }
+            let mut names = Vec::new();
+            for_each_column_name(bytes, self.delimiter, |name| {
+                names.push(String::from_utf8_lossy(name).into_owned());
+            });
+            names
         })
     }
 
